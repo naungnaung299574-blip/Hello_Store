@@ -3,9 +3,6 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Hello Store">
   <title>Hello Store</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
@@ -119,7 +116,6 @@
     }
     .search-row { display: flex; gap: 6px; align-items: center; }
     .search-wrap { position: relative; display: flex; align-items: center; flex: 1; min-width: 0; }
-    /* 16px prevents iOS Safari auto-zoom on focus */
     .search-wrap input {
       width: 100%; min-width: 0; padding: 9px 32px 9px 10px; border: 1px solid var(--border); border-radius: 8px;
       font-size: 16px; background: #fff; color: var(--text);
@@ -207,7 +203,6 @@
     }
     .field { min-width: 0; }
     .field label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 4px; }
-    /* 16px prevents iOS Safari auto-zoom */
     .field input, .field select {
       width: 100%; min-width: 0; padding: 10px 11px; border: 1px solid var(--border); border-radius: 8px;
       font-size: 16px; background: #fff; color: var(--text);
@@ -310,7 +305,6 @@
       height: 100% !important;
       object-fit: cover !important;
     }
-    /* Visual aim guide only - does NOT crop or restrict scanning area */
     .scanner-laser {
       position: absolute; left: 8%; right: 8%; top: 50%; height: 2px;
       background: rgba(34, 197, 94, 0.85);
@@ -370,6 +364,7 @@
   <div class="scanner-top">
     <span style="font-weight:700; font-size:15px;">📷 Barcode ချိန်ဖတ်နေသည်...</span>
     <div style="display:flex; gap:8px;">
+      <button type="button" class="btn btn-blue" id="zoomBtn" style="display:none" onclick="toggleZoom()">🔍 2x</button>
       <button type="button" class="btn btn-amber" id="torchBtn" style="display:none" onclick="toggleTorch()">🔦 မီးဖွင့်</button>
       <button type="button" class="btn btn-red" onclick="stopLiveScanner()">✕ ပိတ်မည်</button>
     </div>
@@ -685,7 +680,7 @@
   }
   /* ======================================================================= */
 
-  /* ======== Google Apps Script API Helper (iOS Home Screen PWA Safe) ======== */
+  /* ======== Google Apps Script API Helper (CORS + Auto-Retry) ======== */
   async function fetchJsonWithRetry(url, options, retries) {
     let lastErr;
     for (let attempt = 0; attempt <= retries; attempt++) {
@@ -728,13 +723,15 @@
       body: JSON.stringify(payload)
     }, 1);
   }
-  /* ========================================================================== */
+  /* =================================================================== */
 
-  /* ============ Full-View Live Camera Auto-Scan (Near & Far) ============ */
+  /* ======= Full-View Live Camera Auto-Scan (Full HD + Auto 2x Zoom) ======= */
   let liveScanner = null;
   let liveScanTarget = null;
   let scanHandled = false;
   let torchOn = false;
+  let currentZoom = 1;
+  let maxZoom = 1;
 
   function playScanBeep() {
     try {
@@ -754,6 +751,29 @@
     } catch (e) {}
   }
 
+  async function applyCameraZoom(val) {
+    if (!liveScanner) return;
+    try {
+      const caps = liveScanner.getRunningTrackCameraCapabilities();
+      if (caps && caps.zoomFeature && caps.zoomFeature().isSupported()) {
+        await caps.zoomFeature().apply(val);
+        currentZoom = val;
+        document.getElementById('zoomBtn').textContent = '🔍 ' + val.toFixed(1).replace('.0', '') + 'x';
+        return;
+      }
+    } catch (e) {}
+    try {
+      await liveScanner.applyVideoConstraints({ advanced: [{ zoom: val }] });
+      currentZoom = val;
+      document.getElementById('zoomBtn').textContent = '🔍 ' + val.toFixed(1).replace('.0', '') + 'x';
+    } catch (e) {}
+  }
+
+  async function toggleZoom() {
+    const nextZoom = (currentZoom >= 1.8) ? 1 : Math.min(2, maxZoom);
+    await applyCameraZoom(nextZoom);
+  }
+
   async function startLiveScanner(target) {
     if (target === 'barcode' && isViewingDeleted) return;
     if (typeof Html5Qrcode === 'undefined') {
@@ -764,9 +784,13 @@
     liveScanTarget = target;
     scanHandled = false;
     torchOn = false;
+    currentZoom = 1;
+    maxZoom = 1;
     const torchBtn = document.getElementById('torchBtn');
+    const zoomBtn = document.getElementById('zoomBtn');
     torchBtn.style.display = 'none';
     torchBtn.textContent = '🔦 မီးဖွင့်';
+    zoomBtn.style.display = 'none';
     document.getElementById('scannerModal').classList.add('open');
 
     try {
@@ -788,25 +812,22 @@
         });
       }
 
-      // Omit qrbox -> scans 100% of the camera view (near or far)
       const fullViewConfig = {
-        fps: 15,
+        fps: 20,
         disableFlip: false,
         videoConstraints: {
           facingMode: { ideal: 'environment' },
-          width: { ideal: 1280 },
-          height: { ideal: 720 }
+          width: { ideal: 1920 },
+          height: { ideal: 1080 }
         }
       };
 
       try {
         await liveScanner.start({ facingMode: 'environment' }, fullViewConfig, onLiveScanSuccess, () => {});
       } catch (constraintErr) {
-        // Fallback for older devices that reject HD constraints
         await liveScanner.start({ facingMode: 'environment' }, { fps: 15 }, onLiveScanSuccess, () => {});
       }
 
-      // Enable continuous autofocus if supported for faster near/far lock
       try {
         await liveScanner.applyVideoConstraints({ advanced: [{ focusMode: 'continuous' }] });
       } catch (e) {}
@@ -815,6 +836,13 @@
         const caps = liveScanner.getRunningTrackCameraCapabilities();
         if (caps && caps.torchFeature && caps.torchFeature().isSupported()) {
           torchBtn.style.display = 'inline-flex';
+        }
+        if (caps && caps.zoomFeature && caps.zoomFeature().isSupported()) {
+          maxZoom = caps.zoomFeature().max() || 2;
+          if (maxZoom > 1) {
+            zoomBtn.style.display = 'inline-flex';
+            await applyCameraZoom(Math.min(2, maxZoom));
+          }
         }
       } catch (e) {}
     } catch (err) {
@@ -874,7 +902,7 @@
       try { if (liveScanner.isScanning) await liveScanner.stop(); } catch (e) {}
     }
   }
-  /* ====================================================================== */
+  /* ========================================================================= */
 
   function toEnglishDigits(str) {
     if (!str) return '';
