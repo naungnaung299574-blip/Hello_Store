@@ -465,13 +465,13 @@
             <div class="field">
               <label>အုပ်စုကြီး (Class) *</label>
               <select id="f_class_sel" onchange="onFormClassChange()"></select>
-              <input type="text" id="f_class_new" class="custom-input" placeholder="Class အသစ်နာမည်">
+              <input type="text" id="f_class_new" class="custom-input" placeholder="Class အသစ်နာမည် (Eng)" oninput="autoFillNextCode()">
             </div>
 
             <div class="field">
               <label>အုပ်စုလတ် (Category) *</label>
               <select id="f_cat_sel" onchange="onFormCatChange()"></select>
-              <input type="text" id="f_cat_new" class="custom-input" placeholder="Category အသစ်နာမည်" oninput="autoFillNextCode()">
+              <input type="text" id="f_cat_new" class="custom-input" placeholder="Category အသစ်နာမည် (Eng)" oninput="autoFillNextCode()">
             </div>
           </div>
 
@@ -493,7 +493,12 @@
 
           <div class="field full">
             <label>ပစ္စည်းအမည် (description) *</label>
-            <input type="text" id="f_desc" placeholder="ပစ္စည်းအမည်" oninput="applyFontClass(this)">
+            <input type="text" id="f_desc" placeholder="ပစ္စည်းအမည်" oninput="onDescInput(this)">
+          </div>
+
+          <div class="field full">
+            <label>အတိုကောက်အမည် / ဘောင်ချာအမည် (shortdes)</label>
+            <input type="text" id="f_shortdes" placeholder="ပစ္စည်းအမည်မှ Auto ဖြည့်ပေးမည် (ပြင်နိုင်)" oninput="onShortDesInput(this)">
           </div>
 
           <div class="pair-row">
@@ -597,7 +602,7 @@
 
   const FORM_FIELD_IDS = [
     'f_class_sel','f_class_new','f_cat_sel','f_cat_new','f_code','f_barcode',
-    'f_desc','f_pur','f_sale','f_qty_main','f_sub_sale','f_sp1','f_sp2','f_min','f_remark'
+    'f_desc','f_shortdes','f_pur','f_sale','f_qty_main','f_sub_sale','f_sp1','f_sp2','f_min','f_remark'
   ];
 
   const DEFAULT_TAXONOMY = {
@@ -608,6 +613,43 @@
     'Personal Care': ['Diaper', 'Hair Care', 'Oral Care', 'Sanitary', 'Tissue'],
     'Snacks': ['Biscuit', 'Candy', 'Chips'],
     'Tobacco': ['Cigarette']
+  };
+
+  // Eng + Myanmar Display Labels (UI only - saves clean English to Google Sheet / iStock)
+  const CLASS_MM = {
+    'Beverages': 'အချိုရည်/သောက်စရာ',
+    'Grocery': 'ကုန်ခြောက်/စားသောက်ကုန်',
+    'Household': 'အိမ်သုံးပစ္စည်း',
+    'Nutrition': 'အာဟာရ/နို့မှုန့်',
+    'Personal Care': 'တစ်ကိုယ်ရေသုံး',
+    'Snacks': 'မုန့်ပဲသရေစာ',
+    'Tobacco': 'ဆေးလိပ်/ဆေးရွက်ကြီး'
+  };
+
+  const CAT_MM = {
+    'Alcohol': 'အရက်/ဘီယာ',
+    'Coffee': 'ကော်ဖီ',
+    'Drink': 'အချိုရည်/ရေသန့်',
+    'Health Drink': 'အားဖြည့်အချိုရည်',
+    'Noodle': 'ခေါက်ဆွဲ',
+    'Oil': 'စားသုံးဆီ',
+    'Sauce': 'ဆော့စ်/ငံပြာရည်',
+    'Seasoning': 'ဟင်းခတ်မှုန့်',
+    'Candle': 'ဖယောင်းတိုင်',
+    'Detergent': 'ဆပ်ပြာမှုန့်/ရည်',
+    'Stationery': 'စာရေးကိရိယာ',
+    'Adult Milk': 'လူကြီးနို့မှုန့်',
+    'Baby Food': 'ကလေးဖြည့်စွက်စာ',
+    'Baby Milk': 'ကလေးနို့မှုန့်',
+    'Diaper': 'ဒိုက်ပါ',
+    'Hair Care': 'ခေါင်းလျှော်ရည်/ဆံပင်',
+    'Oral Care': 'သွားတိုက်ဆေး/တံ',
+    'Sanitary': 'အမျိုးသမီးသုံး',
+    'Tissue': 'တစ်ရှူး',
+    'Biscuit': 'ဘီစကစ်/မုန့်',
+    'Candy': 'သကြားလုံး/ချိုချဉ်',
+    'Chips': 'အာလူးကြော်/မုန့်ကြွပ်',
+    'Cigarette': 'စီးကရက်'
   };
 
   const CATEGORY_PREFIX = {
@@ -628,6 +670,13 @@
     'Biscuit': 12, 'Candy': 24, 'Chips': 14, 'Cigarette': 10
   };
 
+  function labelClass(c) {
+    return CLASS_MM[c] ? (c + ' (' + CLASS_MM[c] + ')') : c;
+  }
+  function labelCat(c) {
+    return CAT_MM[c] ? (c + ' (' + CAT_MM[c] + ')') : c;
+  }
+
   let allItems = [];
   let deletedItems = [];
   let filteredItems = [];
@@ -639,6 +688,7 @@
   let savedScrollTop = 0;
   let isMobileEditorOpen = false;
   let hasPushedHistory = false;
+  let shortDesManual = false;
 
   /* ================= Prevent Accidental Pinch-Zoom on iOS ================= */
   document.addEventListener('gesturestart', function(e) { e.preventDefault(); }, { passive: false });
@@ -917,6 +967,20 @@
     }
   }
 
+  function onDescInput(el) {
+    applyFontClass(el);
+    if (!shortDesManual) {
+      const sd = document.getElementById('f_shortdes');
+      sd.value = el.value.trim().substring(0, 25);
+      applyFontClass(sd);
+    }
+  }
+
+  function onShortDesInput(el) {
+    applyFontClass(el);
+    shortDesManual = (el.value.trim() !== '');
+  }
+
   function onSearchKeyDown(e) {
     if (e.key === 'Enter' && filteredItems.length === 1) {
       e.preventDefault();
@@ -1103,16 +1167,26 @@
     });
   }
 
-  function getNextCodeForCategory(cat) {
-    if (!cat) return '';
+  function getNextCodeForCategory(cat, cls) {
+    if (!cat && !cls) return '';
     const combined = [...allItems, ...deletedItems];
-    let prefix = CATEGORY_PREFIX[cat];
-    const catItems = combined.filter(i => (i.category || '').toLowerCase() === cat.toLowerCase());
-    if (!prefix && catItems.length > 0) {
-      const m = (catItems[0].usr_code || '').match(/^([A-Za-z]+)-(\d+)$/);
-      if (m) prefix = m[1].toUpperCase();
+    let prefix = cat ? CATEGORY_PREFIX[cat] : '';
+
+    if (!prefix && cat) {
+      const catItems = combined.filter(i => (i.category || '').toLowerCase() === cat.toLowerCase());
+      if (catItems.length > 0) {
+        const m = (catItems[0].usr_code || '').match(/^([A-Za-z]+)-(\d+)$/);
+        if (m) prefix = m[1].toUpperCase();
+      }
     }
-    if (!prefix) prefix = cat.replace(/[^A-Za-z]/g, '').substring(0, 3).toUpperCase() || 'NEW';
+    if (!prefix && cat) {
+      prefix = cat.replace(/[^A-Za-z]/g, '').substring(0, 3).toUpperCase();
+    }
+    if (!prefix && cls) {
+      prefix = cls.replace(/[^A-Za-z]/g, '').substring(0, 3).toUpperCase();
+    }
+    if (!prefix) prefix = 'NEW';
+
     let maxNum = 0;
     const re = new RegExp('^' + prefix + '-(\\d+)$', 'i');
     combined.forEach(i => {
@@ -1127,12 +1201,13 @@
 
   function autoFillNextCode() {
     if (currentOrigCode !== null || isViewingDeleted) return;
+    const cls = getSelectedClass();
     const cat = getSelectedCat();
     const hint = document.getElementById('codeHint');
-    if (!cat) { hint.textContent = ''; return; }
-    document.getElementById('f_code').value = getNextCodeForCategory(cat);
+    if (!cat && !cls) { hint.textContent = ''; return; }
+    document.getElementById('f_code').value = getNextCodeForCategory(cat, cls);
     hint.textContent = '✨ Auto ဖြည့်ထားသည် (ပြင်နိုင်)';
-    if (!document.getElementById('f_qty_main').value && DEFAULT_QTY_BY_CAT[cat]) {
+    if (cat && !document.getElementById('f_qty_main').value && DEFAULT_QTY_BY_CAT[cat]) {
       document.getElementById('f_qty_main').value = DEFAULT_QTY_BY_CAT[cat];
       autoCalcSubSale();
     }
@@ -1142,7 +1217,7 @@
     const sel = document.getElementById('f_class_sel');
     const classes = Object.keys(taxonomyMap).sort();
     let html = '<option value="">-- Class ရွေးပါ --</option>';
-    classes.forEach(c => { html += `<option value="${esc(c)}">${esc(c)}</option>`; });
+    classes.forEach(c => { html += `<option value="${esc(c)}">${esc(labelClass(c))}</option>`; });
     html += '<option value="__NEW__">➕ Class အသစ်ထည့်မည်...</option>';
     sel.innerHTML = html;
     const newInp = document.getElementById('f_class_new');
@@ -1162,7 +1237,7 @@
       cats = [...allCats].sort();
     }
     let html = '<option value="">-- Category ရွေးပါ --</option>';
-    cats.forEach(c => { html += `<option value="${esc(c)}">${esc(c)}</option>`; });
+    cats.forEach(c => { html += `<option value="${esc(c)}">${esc(labelCat(c))}</option>`; });
     html += '<option value="__NEW__">➕ Category အသစ်ထည့်မည်...</option>';
     sel.innerHTML = html;
     const newInp = document.getElementById('f_cat_new');
@@ -1281,7 +1356,7 @@
     const classes = Object.keys(taxonomyMap).sort();
     const cf = document.getElementById('classFilter');
     const prevC = cf.value;
-    cf.innerHTML = '<option value="">Class အားလုံး</option>' + classes.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    cf.innerHTML = '<option value="">Class အားလုံး</option>' + classes.map(c => `<option value="${esc(c)}">${esc(labelClass(c))}</option>`).join('');
     if (classes.includes(prevC)) cf.value = prevC;
     updateCatFilter();
   }
@@ -1299,7 +1374,7 @@
     }
     const catF = document.getElementById('catFilter');
     const prev = catF.value;
-    catF.innerHTML = '<option value="">Category အားလုံး</option>' + cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    catF.innerHTML = '<option value="">Category အားလုံး</option>' + cats.map(c => `<option value="${esc(c)}">${esc(labelCat(c))}</option>`).join('');
     if (cats.includes(prev)) catF.value = prev;
   }
 
@@ -1335,7 +1410,7 @@
       if (cat && i.category !== cat) return false;
       if (q) {
         const normBar = toEnglishDigits(i.al_code || '');
-        const hay = (i.usr_code + ' ' + i.description + ' ' + i.al_code + ' ' + normBar).toLowerCase();
+        const hay = (i.usr_code + ' ' + i.description + ' ' + (i.shortdes || '') + ' ' + i.al_code + ' ' + normBar).toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -1385,7 +1460,7 @@
           <div class="item-info">
             <div class="item-title ${titleCls}">${esc(i.description || '(အမည်မရှိ)')}</div>
             <div class="item-sub">
-              <span>${esc(i.usr_code)} • ${esc(i.category || '')}</span>
+              <span>${esc(i.usr_code)} • ${esc(labelCat(i.category || ''))}</span>
               ${badges}
             </div>
           </div>
@@ -1433,9 +1508,16 @@
 
     document.getElementById('f_code').value = item.usr_code || '';
     document.getElementById('f_barcode').value = toEnglishDigits(item.al_code || '');
+
     const descEl = document.getElementById('f_desc');
     descEl.value = item.description || '';
     applyFontClass(descEl);
+
+    const sdEl = document.getElementById('f_shortdes');
+    const hasShort = Boolean(item.shortdes && String(item.shortdes).trim() !== '');
+    sdEl.value = hasShort ? item.shortdes : (item.description || '').trim().substring(0, 25);
+    applyFontClass(sdEl);
+    shortDesManual = hasShort;
 
     populateFormClassDropdown(item.Class || '');
     populateFormCatDropdown(item.Class || '', item.category || '');
@@ -1467,6 +1549,7 @@
     currentOrigCode = null;
     currentOrigSheet = null;
     isViewingDeleted = false;
+    shortDesManual = false;
     setFormDisabled(false);
     document.getElementById('deletedBanner').style.display = 'none';
     document.getElementById('updatedMeta').textContent = '';
@@ -1483,10 +1566,11 @@
     sb.className = 'sheet-pill is-new';
     document.getElementById('btnDelete').style.display = 'none';
 
-    ['f_code','f_barcode','f_desc','f_pur','f_sale','f_qty_main','f_sub_sale','f_sp1','f_sp2','f_min','f_remark'].forEach(id => {
+    ['f_code','f_barcode','f_desc','f_shortdes','f_pur','f_sale','f_qty_main','f_sub_sale','f_sp1','f_sp2','f_min','f_remark'].forEach(id => {
       document.getElementById(id).value = '';
     });
     document.getElementById('f_desc').className = 'font-uni';
+    document.getElementById('f_shortdes').className = 'font-uni';
     document.getElementById('f_remark').className = 'font-uni';
 
     const curCls = document.getElementById('classFilter').value;
@@ -1507,12 +1591,15 @@
     const existing = currentOrigCode ? (allItems.find(i => i.usr_code === currentOrigCode && i._sheet === currentOrigSheet) || {}) : {};
     const selClass = getSelectedClass();
     const selCat = getSelectedCat();
+    const descVal = document.getElementById('f_desc').value.trim();
+    const shortVal = document.getElementById('f_shortdes').value.trim() || descVal.substring(0, 25);
 
     const item = {
       ...existing,
       usr_code: document.getElementById('f_code').value.trim(),
       al_code: toEnglishDigits(document.getElementById('f_barcode').value.trim()),
-      description: document.getElementById('f_desc').value.trim(),
+      description: descVal,
+      shortdes: shortVal,
       Class: selClass,
       category: selCat,
       category2: selCat,
