@@ -1773,9 +1773,14 @@
     const aoa = [headersToUse];
     sorted.forEach(item => {
       aoa.push(headersToUse.map(h => {
-        const v = (h === 'al_code') ? toEnglishDigits(item[h] || '') : (item[h] || '');
-        if (numCols.includes(h) && v !== '' && !isNaN(v)) return Number(v);
-        return String(v);
+        if (numCols.includes(h)) {
+          const cleaned = toEnglishDigits(item[h] || '').replace(/,/g, '').replace(/[^0-9.-]/g, '').trim();
+          const num = cleaned === '' ? 0 : Number(cleaned);
+          return isNaN(num) ? 0 : num;
+        }
+        if (h === 'al_code') return toEnglishDigits(item[h] || '');
+        if (h === 'pur_curr' || h === 'sale_curr') return String(item[h] || 'K');
+        return String(item[h] || '');
       }));
     });
 
