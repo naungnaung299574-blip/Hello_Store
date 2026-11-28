@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Hello Store">
   <title>Hello Store</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
@@ -21,7 +24,14 @@
       --text: #0f172a;
       --muted: #64748b;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Noto Sans Myanmar', 'Pyidaungsu', 'Segoe UI', sans-serif; -webkit-tap-highlight-color: transparent; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Noto Sans Myanmar', 'Pyidaungsu', 'Segoe UI', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
     .font-zg { font-family: 'Zawgyi-One', 'Zawgyi1', sans-serif !important; }
     .font-uni { font-family: 'Noto Sans Myanmar', 'Pyidaungsu', sans-serif !important; }
 
@@ -31,12 +41,14 @@
       background: var(--bg);
       color: var(--text);
       overflow: hidden;
+      -webkit-text-size-adjust: 100%;
     }
     body { display: flex; flex-direction: column; }
 
     /* Top Bar */
     .topbar {
-      background: var(--primary); color: #fff; padding: 10px 14px;
+      background: var(--primary); color: #fff;
+      padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px 14px;
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
       box-shadow: 0 2px 6px rgba(0,0,0,0.18); z-index: 20; flex-shrink: 0;
     }
@@ -107,9 +119,10 @@
     }
     .search-row { display: flex; gap: 6px; align-items: center; }
     .search-wrap { position: relative; display: flex; align-items: center; flex: 1; min-width: 0; }
+    /* 16px prevents iOS Safari auto-zoom on focus */
     .search-wrap input {
       width: 100%; min-width: 0; padding: 9px 32px 9px 10px; border: 1px solid var(--border); border-radius: 8px;
-      font-size: 14px; background: #fff; color: var(--text);
+      font-size: 16px; background: #fff; color: var(--text);
     }
     .search-clear {
       position: absolute; right: 6px; background: #e2e8f0; color: #475569;
@@ -118,7 +131,7 @@
     }
     .btn-scan {
       background: #eff6ff; color: var(--primary); border: 1px solid #93c5fd;
-      border-radius: 8px; padding: 8px 10px; font-size: 16px; line-height: 1;
+      border-radius: 8px; padding: 9px 11px; font-size: 17px; line-height: 1;
       cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
       flex-shrink: 0; transition: 0.15s;
     }
@@ -127,7 +140,7 @@
 
     .filter-toggle-btn {
       display: none; background: #fff; color: #334155; border: 1px solid var(--border);
-      border-radius: 8px; padding: 9px 10px; font-size: 13px; font-weight: 600;
+      border-radius: 8px; padding: 10px 10px; font-size: 13px; font-weight: 600;
       cursor: pointer; white-space: nowrap; align-items: center; gap: 4px; flex-shrink: 0;
     }
     .filter-toggle-btn.has-filter {
@@ -136,7 +149,7 @@
     .filter-panel { display: flex; flex-direction: column; gap: 8px; }
     .filters select {
       width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px;
-      font-size: 14px; background: #fff; color: var(--text);
+      font-size: 16px; background: #fff; color: var(--text);
     }
     .filter-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .list { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
@@ -194,13 +207,14 @@
     }
     .field { min-width: 0; }
     .field label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 4px; }
+    /* 16px prevents iOS Safari auto-zoom */
     .field input, .field select {
       width: 100%; min-width: 0; padding: 10px 11px; border: 1px solid var(--border); border-radius: 8px;
-      font-size: 15px; background: #fff; color: var(--text);
+      font-size: 16px; background: #fff; color: var(--text);
     }
     .input-with-btn { display: flex; gap: 5px; align-items: stretch; }
     .input-with-btn input { flex: 1; min-width: 0; }
-    .input-with-btn .btn-scan { padding: 0 10px; }
+    .input-with-btn .btn-scan { padding: 0 11px; }
 
     .field input:disabled, .field select:disabled {
       background: #f8fafc !important; color: #475569 !important; opacity: 1; cursor: not-allowed;
@@ -275,24 +289,38 @@
     .form-footer .btn { padding: 12px 18px; font-size: 15px; }
     .btn-save-main { flex: 1; max-width: 280px; }
 
-    /* Live Camera Scanner Modal */
+    /* Full-View Live Camera Scanner Modal */
     .scanner-modal {
       position: fixed; inset: 0; background: #000; z-index: 1200;
       display: none; flex-direction: column;
     }
     .scanner-modal.open { display: flex; }
     .scanner-top {
-      background: rgba(15, 23, 42, 0.9); color: #fff; padding: 12px 16px;
-      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      background: rgba(15, 23, 42, 0.92); color: #fff;
+      padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 12px 16px;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; z-index: 5;
     }
     .scanner-body {
       flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      position: relative; overflow: hidden; background: #000;
+      position: relative; overflow: hidden; background: #000; width: 100%;
     }
-    #liveQrReader { width: 100%; max-width: 520px; }
+    #liveQrReader { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+    #liveQrReader video {
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: cover !important;
+    }
+    /* Visual aim guide only - does NOT crop or restrict scanning area */
+    .scanner-laser {
+      position: absolute; left: 8%; right: 8%; top: 50%; height: 2px;
+      background: rgba(34, 197, 94, 0.85);
+      box-shadow: 0 0 10px rgba(34, 197, 94, 0.95);
+      pointer-events: none; z-index: 4;
+    }
     .scanner-hint {
-      color: #e2e8f0; font-size: 13px; text-align: center; padding: 14px 16px;
-      background: rgba(15, 23, 42, 0.9); width: 100%;
+      color: #e2e8f0; font-size: 13px; text-align: center;
+      padding: 14px 16px calc(14px + env(safe-area-inset-bottom, 0px)) 16px;
+      background: rgba(15, 23, 42, 0.92); width: 100%; z-index: 5;
     }
 
     /* Loader & Toast */
@@ -337,7 +365,7 @@
 </head>
 <body>
 
-<!-- Live Barcode Scanner Overlay -->
+<!-- Full-View Live Barcode Scanner Overlay -->
 <div class="scanner-modal" id="scannerModal">
   <div class="scanner-top">
     <span style="font-weight:700; font-size:15px;">📷 Barcode ချိန်ဖတ်နေသည်...</span>
@@ -348,8 +376,9 @@
   </div>
   <div class="scanner-body">
     <div id="liveQrReader"></div>
+    <div class="scanner-laser"></div>
   </div>
-  <div class="scanner-hint">Barcode မျဉ်းကြောင်းများကို လေးထောင့်ကွက်အတွင်း ချိန်ထားလိုက်ပါ — Auto ဖတ်သွားပါမည်</div>
+  <div class="scanner-hint">ကင်မရာမြင်ကွင်းထဲ Barcode ပါနေရုံဖြင့် နီးနီးဝေးဝေး Auto ဖတ်သွားပါမည်</div>
 </div>
 
 <div class="topbar">
@@ -616,6 +645,11 @@
   let isMobileEditorOpen = false;
   let hasPushedHistory = false;
 
+  /* ================= Prevent Accidental Pinch-Zoom on iOS ================= */
+  document.addEventListener('gesturestart', function(e) { e.preventDefault(); }, { passive: false });
+  document.addEventListener('gesturechange', function(e) { e.preventDefault(); }, { passive: false });
+  /* ======================================================================== */
+
   /* ================= Local Cache Helpers (0-Second Load) ================= */
   function saveLocalCache() {
     try {
@@ -651,31 +685,52 @@
   }
   /* ======================================================================= */
 
-  /* ================= Google Apps Script API Helper ================= */
+  /* ======== Google Apps Script API Helper (iOS Home Screen PWA Safe) ======== */
+  async function fetchJsonWithRetry(url, options, retries) {
+    let lastErr;
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      try {
+        const resp = await fetch(url, options);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const text = await resp.text();
+        const json = JSON.parse(text);
+        if (!json.ok) throw new Error(json.error || 'Server Error');
+        return json.data;
+      } catch (err) {
+        lastErr = err;
+        if (attempt < retries) {
+          await new Promise(r => setTimeout(r, 700));
+        }
+      }
+    }
+    throw lastErr;
+  }
+
   async function apiGet(action) {
-    const resp = await fetch(GAS_API_URL + '?action=' + encodeURIComponent(action), {
+    const url = GAS_API_URL + '?action=' + encodeURIComponent(action) + '&_t=' + Date.now();
+    return fetchJsonWithRetry(url, {
       method: 'GET',
+      mode: 'cors',
+      credentials: 'omit',
+      cache: 'no-store',
       redirect: 'follow'
-    });
-    const json = await resp.json();
-    if (!json.ok) throw new Error(json.error || 'Server Error');
-    return json.data;
+    }, 1);
   }
 
   async function apiPost(payload) {
-    const resp = await fetch(GAS_API_URL, {
+    return fetchJsonWithRetry(GAS_API_URL, {
       method: 'POST',
+      mode: 'cors',
+      credentials: 'omit',
+      cache: 'no-store',
       redirect: 'follow',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(payload)
-    });
-    const json = await resp.json();
-    if (!json.ok) throw new Error(json.error || 'Server Error');
-    return json.data;
+    }, 1);
   }
-  /* ================================================================= */
+  /* ========================================================================== */
 
-  /* ================= Live Camera Auto-Scan (Android & iOS) ================= */
+  /* ============ Full-View Live Camera Auto-Scan (Near & Far) ============ */
   let liveScanner = null;
   let liveScanTarget = null;
   let scanHandled = false;
@@ -709,7 +764,9 @@
     liveScanTarget = target;
     scanHandled = false;
     torchOn = false;
-    document.getElementById('torchBtn').style.display = 'none';
+    const torchBtn = document.getElementById('torchBtn');
+    torchBtn.style.display = 'none';
+    torchBtn.textContent = '🔦 မီးဖွင့်';
     document.getElementById('scannerModal').classList.add('open');
 
     try {
@@ -731,18 +788,33 @@
         });
       }
 
-      const boxW = Math.min(310, Math.floor(window.innerWidth * 0.84));
-      await liveScanner.start(
-        { facingMode: 'environment' },
-        { fps: 15, qrbox: { width: boxW, height: 145 }, aspectRatio: 1.333 },
-        onLiveScanSuccess,
-        () => {}
-      );
+      // Omit qrbox -> scans 100% of the camera view (near or far)
+      const fullViewConfig = {
+        fps: 15,
+        disableFlip: false,
+        videoConstraints: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        }
+      };
+
+      try {
+        await liveScanner.start({ facingMode: 'environment' }, fullViewConfig, onLiveScanSuccess, () => {});
+      } catch (constraintErr) {
+        // Fallback for older devices that reject HD constraints
+        await liveScanner.start({ facingMode: 'environment' }, { fps: 15 }, onLiveScanSuccess, () => {});
+      }
+
+      // Enable continuous autofocus if supported for faster near/far lock
+      try {
+        await liveScanner.applyVideoConstraints({ advanced: [{ focusMode: 'continuous' }] });
+      } catch (e) {}
 
       try {
         const caps = liveScanner.getRunningTrackCameraCapabilities();
         if (caps && caps.torchFeature && caps.torchFeature().isSupported()) {
-          document.getElementById('torchBtn').style.display = 'inline-flex';
+          torchBtn.style.display = 'inline-flex';
         }
       } catch (e) {}
     } catch (err) {
@@ -802,7 +874,7 @@
       try { if (liveScanner.isScanning) await liveScanner.stop(); } catch (e) {}
     }
   }
-  /* ========================================================================= */
+  /* ====================================================================== */
 
   function toEnglishDigits(str) {
     if (!str) return '';
