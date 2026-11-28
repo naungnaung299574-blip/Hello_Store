@@ -40,7 +40,14 @@
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
       box-shadow: 0 2px 6px rgba(0,0,0,0.18); z-index: 20; flex-shrink: 0;
     }
-    .brand { font-weight: 700; font-size: 18px; letter-spacing: 0.3px; }
+    .brand-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .brand { font-weight: 700; font-size: 18px; letter-spacing: 0.3px; white-space: nowrap; }
+    .sync-badge {
+      display: none; font-size: 11px; font-weight: 600;
+      background: rgba(255,255,255,0.18); color: #e0f2fe;
+      padding: 2px 7px; border-radius: 999px; white-space: nowrap;
+    }
+    .sync-badge.show { display: inline-flex; align-items: center; gap: 4px; }
     .actions { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
 
     .btn {
@@ -346,9 +353,12 @@
 </div>
 
 <div class="topbar">
-  <div class="brand">🏪 Hello Store</div>
+  <div class="brand-wrap">
+    <div class="brand">🏪 Hello Store</div>
+    <span class="sync-badge" id="syncBadge">🔄 Syncing...</span>
+  </div>
   <div class="actions">
-    <button class="btn btn-outline desktop-only" onclick="loadData()">🔄 Sync</button>
+    <button class="btn btn-outline desktop-only" onclick="loadData(false)">🔄 Sync</button>
     <button class="btn btn-light desktop-only" onclick="document.getElementById('excelInput').click()">📥 Import</button>
     <button class="btn btn-green desktop-only" onclick="handleExport('istock')">📤 iStock (17 Col)</button>
     <button class="btn btn-amber desktop-only" onclick="handleExport('full')">📤 SQL ဖိုင် (Full)</button>
@@ -361,7 +371,7 @@
 
 <!-- Mobile Extra Tools Bar -->
 <div class="tools-bar" id="toolsBar">
-  <button class="btn btn-outline" style="flex:1" onclick="loadData(); toggleTools();">🔄 Sync</button>
+  <button class="btn btn-outline" style="flex:1" onclick="loadData(false); toggleTools();">🔄 Sync</button>
   <button class="btn btn-light" style="flex:1" onclick="document.getElementById('excelInput').click(); toggleTools();">📥 Import</button>
   <button class="btn btn-green" style="flex:1" onclick="handleExport('istock'); toggleTools();">📤 iStock</button>
   <button class="btn btn-amber" style="flex:1" onclick="handleExport('full'); toggleTools();">📤 SQL (Full)</button>
@@ -551,8 +561,8 @@
 <div class="toast" id="toast"></div>
 
 <script>
-  // ⚠️ အဆင့် (၁) မှ Google Apps Script Web App URL ကို အောက်တွင် အစားထိုးထည့်ပါ
   const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxIYHg71sXT8TJW5Ie-3rdA0XPH9QklDefrygnRyhya1A3AdrdZfn0p_tZevCdMQ-Sd/exec';
+  const CACHE_KEY = 'hello_store_cache_v1';
 
   const ISTOCK_HEADERS = [
     'usr_code', 'description', 'pur_curr', 'pur_price', 'sale_curr', 'sale_price',
@@ -606,11 +616,43 @@
   let isMobileEditorOpen = false;
   let hasPushedHistory = false;
 
+  /* ================= Local Cache Helpers (0-Second Load) ================= */
+  function saveLocalCache() {
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify({
+        items: allItems,
+        deletedItems: deletedItems,
+        todaySheet: todaySheetName,
+        ts: Date.now()
+      }));
+    } catch (e) {}
+  }
+
+  function loadLocalCache() {
+    try {
+      const raw = localStorage.getItem(CACHE_KEY);
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.items)) return false;
+      allItems = parsed.items;
+      deletedItems = Array.isArray(parsed.deletedItems) ? parsed.deletedItems : [];
+      todaySheetName = parsed.todaySheet || 'New_Items';
+      buildTaxonomy();
+      populateFilters();
+      updateFilterToggleBadge();
+      renderList(true);
+      if (filteredItems.length > 0 && !currentOrigCode && window.innerWidth > 820) {
+        selectItem(filteredItems[0].usr_code, filteredItems[0]._sheet, false);
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+  /* ======================================================================= */
+
   /* ================= Google Apps Script API Helper ================= */
   async function apiGet(action) {
-    if (!GAS_API_URL || GAS_API_URL.includes('PASTE_YOUR')) {
-      throw new Error('GAS_API_URL ထဲတွင် Google Apps Script URL အရင်ထည့်ပေးပါ');
-    }
     const resp = await fetch(GAS_API_URL + '?action=' + encodeURIComponent(action), {
       method: 'GET',
       redirect: 'follow'
@@ -621,10 +663,6 @@
   }
 
   async function apiPost(payload) {
-    if (!GAS_API_URL || GAS_API_URL.includes('PASTE_YOUR')) {
-      throw new Error('GAS_API_URL ထဲတွင် Google Apps Script URL အရင်ထည့်ပေးပါ');
-    }
-    // Use text/plain to avoid CORS preflight OPTIONS request on Apps Script
     const resp = await fetch(GAS_API_URL, {
       method: 'POST',
       redirect: 'follow',
@@ -664,7 +702,7 @@
   async function startLiveScanner(target) {
     if (target === 'barcode' && isViewingDeleted) return;
     if (typeof Html5Qrcode === 'undefined') {
-      toast('Scanner Library မတက်လာပါ — Page ကို Refresh ပြန်လုပ်ပါ', 'err');
+      toast('Scanner Library မတက်လာသေးပါ — ခဏစောင့်ပြီး ထပ်နှိပ်ပါ', 'err');
       return;
     }
 
@@ -696,16 +734,11 @@
       const boxW = Math.min(310, Math.floor(window.innerWidth * 0.84));
       await liveScanner.start(
         { facingMode: 'environment' },
-        {
-          fps: 15,
-          qrbox: { width: boxW, height: 145 },
-          aspectRatio: 1.333
-        },
+        { fps: 15, qrbox: { width: boxW, height: 145 }, aspectRatio: 1.333 },
         onLiveScanSuccess,
         () => {}
       );
 
-      // Show flashlight button if camera supports torch
       try {
         const caps = liveScanner.getRunningTrackCameraCapabilities();
         if (caps && caps.torchFeature && caps.torchFeature().isSupported()) {
@@ -766,9 +799,7 @@
   async function stopLiveScanner() {
     document.getElementById('scannerModal').classList.remove('open');
     if (liveScanner) {
-      try {
-        if (liveScanner.isScanning) await liveScanner.stop();
-      } catch (e) {}
+      try { if (liveScanner.isScanning) await liveScanner.stop(); } catch (e) {}
     }
   }
   /* ========================================================================= */
@@ -1106,13 +1137,20 @@
     }
   }
 
-  async function loadData() {
-    showLoader('⏳ Google Sheet မှ ပစ္စည်းစာရင်း ဆွဲယူနေပါသည်...');
+  async function loadData(silent) {
+    const badge = document.getElementById('syncBadge');
+    if (silent) {
+      badge.classList.add('show');
+    } else {
+      showLoader('⏳ Google Sheet မှ ပစ္စည်းစာရင်း ဆွဲယူနေပါသည်...');
+    }
+
     try {
       const res = await apiGet('getAllItems');
       allItems = (res && res.items) ? res.items : [];
       deletedItems = (res && res.deletedItems) ? res.deletedItems : [];
       todaySheetName = (res && res.todaySheet) ? res.todaySheet : 'New_Items';
+      saveLocalCache();
       buildTaxonomy();
       populateFilters();
       updateFilterToggleBadge();
@@ -1120,12 +1158,23 @@
       if (filteredItems.length > 0 && !currentOrigCode && window.innerWidth > 820) {
         selectItem(filteredItems[0].usr_code, filteredItems[0]._sheet, false);
       }
-      hideLoader();
-      toast('စာရင်း ' + allItems.length + ' မျိုး ချိတ်ဆက်ပြီးပါပြီ', 'ok');
+      if (!silent) {
+        hideLoader();
+        toast('✅ စာရင်း ' + allItems.length + ' မျိုး Sync ပြီးပါပြီ', 'ok');
+      }
     } catch (err) {
-      hideLoader();
-      toast('Error: ' + err.message, 'err');
+      if (!silent) {
+        hideLoader();
+        toast('Error: ' + err.message, 'err');
+      }
+    } finally {
+      badge.classList.remove('show');
     }
+  }
+
+  function initApp() {
+    const hasCache = loadLocalCache();
+    loadData(hasCache);
   }
 
   function populateFilters() {
@@ -1400,6 +1449,7 @@
       currentOrigCode = res.item.usr_code;
       currentOrigSheet = res.item._sheet;
       document.getElementById('updatedMeta').textContent = res.item.updated_at ? ('✓ နောက်ဆုံးပြင်ချိန်: ' + res.item.updated_at) : '';
+      saveLocalCache();
       buildTaxonomy();
       populateFilters();
       renderList(true);
@@ -1422,6 +1472,7 @@
       allItems = allItems.filter(i => !(i.usr_code === currentOrigCode && i._sheet === currentOrigSheet));
       if (res && res.deletedItem) deletedItems.push(res.deletedItem);
       currentOrigCode = null; currentOrigSheet = null;
+      saveLocalCache();
       buildTaxonomy(); populateFilters(); renderList(true); hideLoader();
       toast('🗑️ Deleted Items ထဲသို့ ရွှေ့ပြီးပါပြီ', 'ok');
       closeMobileEditor();
@@ -1443,6 +1494,7 @@
       deletedItems = deletedItems.filter(i => i.usr_code !== currentOrigCode);
       if (res && res.item) allItems.push(res.item);
       currentOrigCode = null; currentOrigSheet = null; isViewingDeleted = false;
+      saveLocalCache();
       buildTaxonomy(); populateFilters(); renderList(true); hideLoader();
       toast('♻️ [' + res.restoredSheet + '] ထဲသို့ ပြန်ခေါ်ပြီးပါပြီ', 'ok');
       closeMobileEditor();
@@ -1465,6 +1517,7 @@
       await apiPost({ action: 'permanentDeleteItem', usrCode: currentOrigCode });
       deletedItems = deletedItems.filter(i => i.usr_code !== currentOrigCode);
       currentOrigCode = null; currentOrigSheet = null; isViewingDeleted = false;
+      saveLocalCache();
       buildTaxonomy(); populateFilters(); renderList(true); hideLoader();
       toast('❌ အပြီးဖျက်ပြီးပါပြီ', 'ok');
       closeMobileEditor();
@@ -1482,7 +1535,7 @@
     const file = e.target.files[0];
     if (!file) return;
     e.target.value = '';
-    if (typeof XLSX === 'undefined') { toast('Excel Library မတက်လာပါ — Refresh ပြန်လုပ်ပါ', 'err'); return; }
+    if (typeof XLSX === 'undefined') { toast('Excel Library မတက်လာသေးပါ — ခဏစောင့်ပြီး ထပ်နှိပ်ပါ', 'err'); return; }
 
     const reader = new FileReader();
     reader.onload = async function(evt) {
@@ -1498,7 +1551,7 @@
         const res = await apiPost({ action: 'bulkImportItems', itemsArray: rows });
         hideLoader();
         toast('✅ ပစ္စည်း ' + res.count + ' မျိုး Import အောင်မြင်ပါပြီ!', 'ok');
-        loadData();
+        loadData(false);
       } catch (err) {
         hideLoader();
         toast('Import Error: ' + err.message, 'err');
@@ -1508,7 +1561,7 @@
   }
 
   function handleExport(mode) {
-    if (typeof XLSX === 'undefined') { toast('Excel Library မတက်လာပါ — Refresh ပြန်လုပ်ပါ', 'err'); return; }
+    if (typeof XLSX === 'undefined') { toast('Excel Library မတက်လာသေးပါ — ခဏစောင့်ပြီး ထပ်နှိပ်ပါ', 'err'); return; }
 
     const isFull = (mode === 'full');
     const headersToUse = isFull ? FULL_HEADERS : ISTOCK_HEADERS;
@@ -1561,7 +1614,7 @@
     return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   }
 
-  document.addEventListener('DOMContentLoaded', loadData);
+  document.addEventListener('DOMContentLoaded', initApp);
 </script>
 </body>
 </html>
