@@ -1,0 +1,1567 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Hello Store</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="https://mmwebfonts.comquas.com/fonts/?font=zawgyi">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    :root {
+      --primary: #1e3a8a;
+      --primary-light: #2563eb;
+      --success: #15803d;
+      --danger: #dc2626;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #64748b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Noto Sans Myanmar', 'Pyidaungsu', 'Segoe UI', sans-serif; -webkit-tap-highlight-color: transparent; }
+    .font-zg { font-family: 'Zawgyi-One', 'Zawgyi1', sans-serif !important; }
+    .font-uni { font-family: 'Noto Sans Myanmar', 'Pyidaungsu', sans-serif !important; }
+
+    html, body {
+      height: 100vh;
+      height: 100dvh;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+    }
+    body { display: flex; flex-direction: column; }
+
+    /* Top Bar */
+    .topbar {
+      background: var(--primary); color: #fff; padding: 10px 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.18); z-index: 20; flex-shrink: 0;
+    }
+    .brand { font-weight: 700; font-size: 18px; letter-spacing: 0.3px; }
+    .actions { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+
+    .btn {
+      border: none; border-radius: 8px; padding: 8px 11px; font-size: 13px; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      transition: 0.15s; white-space: nowrap;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn-light { background: #fff; color: var(--primary); }
+    .btn-green { background: #16a34a; color: #fff; }
+    .btn-teal { background: #0d9488; color: #fff; }
+    .btn-amber { background: #d97706; color: #fff; }
+    .btn-blue { background: #3b82f6; color: #fff; }
+    .btn-red { background: var(--danger); color: #fff; }
+    .btn-gray { background: #e2e8f0; color: #1e293b; }
+    .btn-outline { background: transparent; border: 1px solid rgba(255,255,255,0.45); color: #fff; }
+
+    /* Mobile Tools Drawer */
+    .mobile-menu-btn { display: none; }
+    .tools-bar {
+      display: none; background: #1e293b; padding: 8px 12px; gap: 8px;
+      flex-wrap: wrap; justify-content: space-between; flex-shrink: 0;
+    }
+    .tools-bar.open { display: flex; }
+
+    /* Main Split Layout */
+    .main { display: flex; flex: 1; overflow: hidden; position: relative; min-height: 0; }
+
+    /* Sidebar (List Panel) */
+    .sidebar {
+      width: 38%; min-width: 310px; max-width: 440px; background: var(--card);
+      border-right: 1px solid var(--border); display: flex; flex-direction: column; height: 100%;
+    }
+    .sidebar-stats {
+      background: #eff6ff; border-bottom: 1px solid #bfdbfe; padding: 8px 10px;
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      font-size: 12px; color: #1e3a8a; font-weight: 600; flex-shrink: 0; flex-wrap: wrap;
+    }
+    .stat-pills { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+    .done-pill {
+      background: #dcfce7; color: #166534; border: 1px solid #86efac;
+      padding: 3px 8px; border-radius: 999px; font-size: 11px; cursor: pointer; font-weight: 700;
+    }
+    .new-pill {
+      background: #16a34a; color: #fff; padding: 3px 8px; border-radius: 999px;
+      font-size: 11px; cursor: pointer; border: none; font-weight: 600;
+    }
+    .del-pill {
+      background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5;
+      padding: 3px 8px; border-radius: 999px; font-size: 11px; cursor: pointer; font-weight: 700;
+    }
+    .del-pill.active-bin { background: #dc2626; color: #fff; border-color: #dc2626; }
+
+    .filters {
+      padding: 9px 10px; border-bottom: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 8px; background: #f8fafc; flex-shrink: 0;
+    }
+    .search-row { display: flex; gap: 6px; align-items: center; }
+    .search-wrap { position: relative; display: flex; align-items: center; flex: 1; min-width: 0; }
+    .search-wrap input {
+      width: 100%; min-width: 0; padding: 9px 32px 9px 10px; border: 1px solid var(--border); border-radius: 8px;
+      font-size: 14px; background: #fff; color: var(--text);
+    }
+    .search-clear {
+      position: absolute; right: 6px; background: #e2e8f0; color: #475569;
+      border: none; border-radius: 50%; width: 22px; height: 22px; font-size: 12px;
+      cursor: pointer; display: none; align-items: center; justify-content: center; font-weight: 700;
+    }
+    .btn-scan {
+      background: #eff6ff; color: var(--primary); border: 1px solid #93c5fd;
+      border-radius: 8px; padding: 8px 10px; font-size: 16px; line-height: 1;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+      flex-shrink: 0; transition: 0.15s;
+    }
+    .btn-scan:active { background: #dbeafe; transform: scale(0.95); }
+    .btn-scan:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .filter-toggle-btn {
+      display: none; background: #fff; color: #334155; border: 1px solid var(--border);
+      border-radius: 8px; padding: 9px 10px; font-size: 13px; font-weight: 600;
+      cursor: pointer; white-space: nowrap; align-items: center; gap: 4px; flex-shrink: 0;
+    }
+    .filter-toggle-btn.has-filter {
+      background: #dbeafe; color: #1d4ed8; border-color: #60a5fa;
+    }
+    .filter-panel { display: flex; flex-direction: column; gap: 8px; }
+    .filters select {
+      width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px;
+      font-size: 14px; background: #fff; color: var(--text);
+    }
+    .filter-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .list { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .item-card {
+      padding: 11px 13px; border-bottom: 1px solid #e2e8f0; cursor: pointer;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .item-card:hover { background: #f1f5f9; }
+    .item-card.active { background: #dbeafe; border-left: 4px solid var(--primary-light); }
+    .item-card.deleted-card { background: #fffbfb; }
+    .item-card.deleted-card.active { background: #fee2e2; border-left: 4px solid var(--danger); }
+
+    .item-info { min-width: 0; flex: 1; }
+    .item-title { font-weight: 600; font-size: 14px; margin-bottom: 3px; word-break: break-word; line-height: 1.45; }
+    .item-sub { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .tag-new { background: #dcfce7; color: #166534; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; }
+    .tag-del { background: #fee2e2; color: #b91c1c; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; }
+    .tag-done { background: #16a34a; color: #fff; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; }
+    .tag-warn { background: #fef3c7; color: #b45309; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; }
+    .item-price { text-align: right; font-size: 13px; white-space: nowrap; flex-shrink: 0; }
+    .price-sale { font-weight: 700; color: var(--primary); font-size: 14px; }
+    .price-sub-unit { font-size: 11px; color: #0d9488; font-weight: 600; margin-top: 2px; }
+
+    /* Editor Panel */
+    .editor-wrap {
+      flex: 1; display: flex; flex-direction: column; height: 100%; overflow: hidden; background: var(--bg); min-height: 0;
+    }
+    .mobile-back-bar {
+      display: none; background: #fff; padding: 9px 12px; border-bottom: 1px solid var(--border);
+      align-items: center; justify-content: space-between; flex-shrink: 0;
+    }
+    .editor { flex: 1; overflow-y: auto; padding: 16px; -webkit-overflow-scrolling: touch; }
+    .form-card {
+      background: var(--card); border-radius: 12px; padding: 18px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08); max-width: 760px; margin: 0 auto 16px auto;
+    }
+    .deleted-banner {
+      display: none; background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b;
+      border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; font-size: 13px; line-height: 1.5;
+    }
+    .form-header {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+      margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0;
+    }
+    .form-header h3 { font-size: 15px; color: var(--primary); }
+    .updated-meta { font-size: 11px; color: #15803d; margin-top: 2px; font-weight: 600; }
+    .sheet-pill { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 6px; background: #f1f5f9; color: #475569; white-space: nowrap; }
+    .sheet-pill.is-new { background: #dcfce7; color: #166534; }
+    .sheet-pill.is-del { background: #fee2e2; color: #b91c1c; }
+
+    .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .full { grid-column: 1 / -1; }
+    .pair-row {
+      grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    }
+    .field { min-width: 0; }
+    .field label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 4px; }
+    .field input, .field select {
+      width: 100%; min-width: 0; padding: 10px 11px; border: 1px solid var(--border); border-radius: 8px;
+      font-size: 15px; background: #fff; color: var(--text);
+    }
+    .input-with-btn { display: flex; gap: 5px; align-items: stretch; }
+    .input-with-btn input { flex: 1; min-width: 0; }
+    .input-with-btn .btn-scan { padding: 0 10px; }
+
+    .field input:disabled, .field select:disabled {
+      background: #f8fafc !important; color: #475569 !important; opacity: 1; cursor: not-allowed;
+    }
+    .field input:focus, .field select:focus {
+      outline: none; border-color: var(--primary-light); box-shadow: 0 0 0 3px rgba(37,99,235,0.15);
+    }
+    .price-highlight {
+      background: #eff6ff !important; border-color: #93c5fd !important;
+      font-weight: 700; font-size: 16px !important;
+    }
+    .sub-price-highlight {
+      background: #f0fdfa !important; border-color: #5eead4 !important;
+      font-weight: 700; font-size: 16px !important; color: #0f766e !important;
+    }
+    .custom-input { margin-top: 6px; display: none; background: #fefce8 !important; border-color: #facc15 !important; }
+    .hint { font-size: 11px; color: #059669; margin-top: 3px; }
+
+    /* Sub-unit Pricing Box */
+    .sub-unit-box {
+      grid-column: 1 / -1; background: #f8fafc; border: 1px solid #cbd5e1;
+      border-radius: 10px; padding: 11px; display: flex; flex-direction: column; gap: 9px;
+    }
+    .sub-unit-header {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 12px; font-weight: 700; color: #0f766e; gap: 6px; flex-wrap: wrap;
+    }
+    .round-btns { display: flex; gap: 5px; }
+    .btn-round {
+      background: #ccfbf1; color: #0f766e; border: 1px solid #5eead4; border-radius: 6px;
+      padding: 4px 8px; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .btn-round:active { background: #0d9488; color: #fff; }
+    .sub-cost-info {
+      font-size: 12px; color: #475569;
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+    }
+
+    /* Profit Box */
+    .profit-box {
+      grid-column: 1 / -1; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 9px;
+      padding: 9px 12px; display: flex; justify-content: space-between; align-items: center; font-size: 13px;
+    }
+    .profit-box.loss { background: #fef2f2; border-color: #fecaca; color: var(--danger); }
+
+    /* Collapsible Optional Fields */
+    .extra-toggle {
+      grid-column: 1 / -1; background: #f8fafc; border: 1px dashed #94a3b8; color: #334155;
+      border-radius: 8px; padding: 9px 12px; font-size: 13px; font-weight: 600;
+      cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+      width: 100%; text-align: left;
+    }
+    .extra-toggle:hover { background: #f1f5f9; }
+    .extra-fields {
+      grid-column: 1 / -1; display: none; grid-template-columns: repeat(2, 1fr); gap: 10px;
+      padding-top: 2px;
+    }
+    .extra-fields.open { display: grid; }
+
+    /* Sticky Footer Bar */
+    .form-footer {
+      background: #fff;
+      padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)) 14px;
+      border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-shrink: 0;
+      box-shadow: 0 -2px 8px rgba(0,0,0,0.06);
+    }
+    .form-footer-inner {
+      width: 100%; max-width: 760px; margin: 0 auto;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .form-footer .btn { padding: 12px 18px; font-size: 15px; }
+    .btn-save-main { flex: 1; max-width: 280px; }
+
+    /* Live Camera Scanner Modal */
+    .scanner-modal {
+      position: fixed; inset: 0; background: #000; z-index: 1200;
+      display: none; flex-direction: column;
+    }
+    .scanner-modal.open { display: flex; }
+    .scanner-top {
+      background: rgba(15, 23, 42, 0.9); color: #fff; padding: 12px 16px;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .scanner-body {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      position: relative; overflow: hidden; background: #000;
+    }
+    #liveQrReader { width: 100%; max-width: 520px; }
+    .scanner-hint {
+      color: #e2e8f0; font-size: 13px; text-align: center; padding: 14px 16px;
+      background: rgba(15, 23, 42, 0.9); width: 100%;
+    }
+
+    /* Loader & Toast */
+    .loader {
+      position: fixed; inset: 0; background: rgba(15,23,42,0.5); display: none;
+      align-items: center; justify-content: center; z-index: 1300; color: #fff; font-size: 15px; font-weight: 600;
+      padding: 20px; text-align: center;
+    }
+    .loader-box { background: #1e293b; padding: 18px 24px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
+    .toast {
+      position: fixed; bottom: 76px; left: 50%; transform: translateX(-50%);
+      background: #0f172a; color: #fff; padding: 11px 18px; border-radius: 10px;
+      font-size: 14px; display: none; z-index: 1400; box-shadow: 0 4px 14px rgba(0,0,0,0.28);
+      max-width: 90%; text-align: center;
+    }
+    .toast.ok { background: var(--success); }
+    .toast.err { background: var(--danger); }
+
+    @media (max-width: 820px) {
+      .desktop-only { display: none !important; }
+      .mobile-menu-btn { display: inline-flex; }
+      .brand { font-size: 17px; }
+
+      .sidebar { width: 100%; max-width: none; min-width: 0; border-right: none; }
+      .editor-wrap { display: none; width: 100%; }
+      .mobile-back-bar { display: flex; }
+
+      .filter-toggle-btn { display: inline-flex; }
+      .filter-panel { display: none; }
+      .filter-panel.open { display: flex; }
+
+      body.mobile-edit .sidebar { display: none; }
+      body.mobile-edit .editor-wrap { display: flex; }
+
+      .editor { padding: 10px; }
+      .form-card { padding: 13px; border-radius: 10px; }
+      .form-grid { grid-template-columns: 1fr; gap: 10px; }
+      .extra-fields { grid-template-columns: 1fr 1fr; gap: 8px; }
+      .btn-save-main { max-width: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Live Barcode Scanner Overlay -->
+<div class="scanner-modal" id="scannerModal">
+  <div class="scanner-top">
+    <span style="font-weight:700; font-size:15px;">📷 Barcode ချိန်ဖတ်နေသည်...</span>
+    <div style="display:flex; gap:8px;">
+      <button type="button" class="btn btn-amber" id="torchBtn" style="display:none" onclick="toggleTorch()">🔦 မီးဖွင့်</button>
+      <button type="button" class="btn btn-red" onclick="stopLiveScanner()">✕ ပိတ်မည်</button>
+    </div>
+  </div>
+  <div class="scanner-body">
+    <div id="liveQrReader"></div>
+  </div>
+  <div class="scanner-hint">Barcode မျဉ်းကြောင်းများကို လေးထောင့်ကွက်အတွင်း ချိန်ထားလိုက်ပါ — Auto ဖတ်သွားပါမည်</div>
+</div>
+
+<div class="topbar">
+  <div class="brand">🏪 Hello Store</div>
+  <div class="actions">
+    <button class="btn btn-outline desktop-only" onclick="loadData()">🔄 Sync</button>
+    <button class="btn btn-light desktop-only" onclick="document.getElementById('excelInput').click()">📥 Import</button>
+    <button class="btn btn-green desktop-only" onclick="handleExport('istock')">📤 iStock (17 Col)</button>
+    <button class="btn btn-amber desktop-only" onclick="handleExport('full')">📤 SQL ဖိုင် (Full)</button>
+    <button class="btn btn-teal desktop-only" onclick="handleExport('new')">📤 New Items</button>
+    <button class="btn btn-blue" onclick="newItem()">➕ အသစ်ထည့်</button>
+    <button class="btn btn-outline mobile-menu-btn" onclick="toggleTools()">☰</button>
+    <input type="file" id="excelInput" accept=".xlsx,.xls" style="display:none" onchange="handleImport(event)">
+  </div>
+</div>
+
+<!-- Mobile Extra Tools Bar -->
+<div class="tools-bar" id="toolsBar">
+  <button class="btn btn-outline" style="flex:1" onclick="loadData(); toggleTools();">🔄 Sync</button>
+  <button class="btn btn-light" style="flex:1" onclick="document.getElementById('excelInput').click(); toggleTools();">📥 Import</button>
+  <button class="btn btn-green" style="flex:1" onclick="handleExport('istock'); toggleTools();">📤 iStock</button>
+  <button class="btn btn-amber" style="flex:1" onclick="handleExport('full'); toggleTools();">📤 SQL (Full)</button>
+  <button class="btn btn-teal" style="flex:1" onclick="handleExport('new'); toggleTools();">📤 New</button>
+</div>
+
+<div class="main">
+  <!-- Side Menu / List View -->
+  <div class="sidebar">
+    <div class="sidebar-stats">
+      <span id="sidebarTotalCount">📦 Stock: 0</span>
+      <div class="stat-pills">
+        <button type="button" class="done-pill" id="sidebarDoneCount" onclick="setSheetFilter('NOT_UPDATED')" title="မပြင်ရသေးသည်များ ကြည့်ရန်">✓ 0/0</button>
+        <button type="button" class="new-pill" id="sidebarNewCount" onclick="setSheetFilter('NEW_ONLY')">New: 0</button>
+        <button type="button" class="del-pill" id="sidebarDelCount" onclick="toggleDeletedView()">🗑️ 0</button>
+      </div>
+    </div>
+    <div class="filters">
+      <div class="search-row">
+        <div class="search-wrap">
+          <input type="text" id="searchBox" placeholder="🔍 ကုဒ်၊ ပစ္စည်းအမည်၊ Barcode..." oninput="onSearchInput()" onkeydown="onSearchKeyDown(event)">
+          <button type="button" class="search-clear" id="searchClearBtn" onclick="clearSearch()" title="ရှင်းရန်">✕</button>
+        </div>
+        <button type="button" class="btn-scan" onclick="startLiveScanner('search')" title="Live ကင်မရာဖြင့် Barcode ရှာရန်">📷</button>
+        <button type="button" class="filter-toggle-btn" id="filterToggleBtn" onclick="toggleMobileFilters()">🎛️ Filter</button>
+      </div>
+      <div class="filter-panel" id="filterPanel">
+        <div class="filter-row">
+          <select id="classFilter" onchange="onClassFilterChange()"><option value="">Class အားလုံး</option></select>
+          <select id="catFilter" onchange="onFilterChanged()"><option value="">Category အားလုံး</option></select>
+        </div>
+        <select id="sheetFilter" onchange="onFilterChanged()">
+          <option value="ALL">📁 စာရင်းအားလုံး (Master + New Items)</option>
+          <option value="NOT_UPDATED">⏳ မပြင်ရသေးသော ပစ္စည်းများ</option>
+          <option value="UPDATED_ONLY">✅ ပြင်ပြီးသား ပစ္စည်းများ</option>
+          <option value="MISSING_PRICE">⚠️ ဈေးမပြည့်သေးသော ပစ္စည်းများ</option>
+          <option value="Sheet1">📄 Master (Sheet1) သီးသန့်</option>
+          <option value="NEW_ONLY">✨ ပစ္စည်းအသစ် (New Items) သီးသန့်</option>
+          <option value="DELETED">🗑️ ဖျက်ထားသော ပစ္စည်းများ (Deleted Items)</option>
+        </select>
+      </div>
+    </div>
+    <div class="list" id="itemList"></div>
+  </div>
+
+  <!-- Editor / Form View -->
+  <div class="editor-wrap">
+    <div class="mobile-back-bar">
+      <button class="btn btn-gray" onclick="closeMobileEditor()">← စာရင်းသို့ပြန်ရန်</button>
+      <span id="mobileStatusText" style="font-size:13px; font-weight:600; color:#1e3a8a;"></span>
+    </div>
+
+    <div class="editor">
+      <div class="form-card">
+        <div class="deleted-banner" id="deletedBanner"></div>
+
+        <div class="form-header">
+          <div>
+            <h3 id="formTitle">ပစ္စည်းအချက်အလက် ပြင်ဆင်ရန်</h3>
+            <div class="updated-meta" id="updatedMeta"></div>
+          </div>
+          <span id="sheetBadge" class="sheet-pill">Sheet1</span>
+        </div>
+
+        <div class="form-grid">
+          <div class="pair-row">
+            <div class="field">
+              <label>အုပ်စုကြီး (Class) *</label>
+              <select id="f_class_sel" onchange="onFormClassChange()"></select>
+              <input type="text" id="f_class_new" class="custom-input" placeholder="Class အသစ်နာမည်">
+            </div>
+
+            <div class="field">
+              <label>အုပ်စုလတ် (Category) *</label>
+              <select id="f_cat_sel" onchange="onFormCatChange()"></select>
+              <input type="text" id="f_cat_new" class="custom-input" placeholder="Category အသစ်နာမည်" oninput="autoFillNextCode()">
+            </div>
+          </div>
+
+          <div class="pair-row">
+            <div class="field">
+              <label>ပစ္စည်းကုဒ် (usr_code) *</label>
+              <input type="text" id="f_code" placeholder="Auto ဖြည့်ပေးမည်">
+              <div class="hint" id="codeHint"></div>
+            </div>
+
+            <div class="field">
+              <label>Barcode (al_code)</label>
+              <div class="input-with-btn">
+                <input type="text" id="f_barcode" inputmode="numeric" placeholder="Barcode" oninput="onBarcodeInput(this)">
+                <button type="button" class="btn-scan" id="btnScanBarcode" onclick="startLiveScanner('barcode')" title="Live ကင်မရာဖြင့် Barcode ဖတ်ရန်">📷</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field full">
+            <label>ပစ္စည်းအမည် (description) *</label>
+            <input type="text" id="f_desc" placeholder="ပစ္စည်းအမည်" oninput="applyFontClass(this)">
+          </div>
+
+          <div class="pair-row">
+            <div class="field">
+              <label>ဖာဝယ်ဈေး (Pur)</label>
+              <input type="number" id="f_pur" inputmode="numeric" class="price-highlight" onfocus="selectAllOnFocus(this)" oninput="onMainPriceInput()" placeholder="0">
+            </div>
+            <div class="field">
+              <label>ဖာရောင်းဈေး (Sale)</label>
+              <input type="number" id="f_sale" inputmode="numeric" class="price-highlight" onfocus="selectAllOnFocus(this)" oninput="onMainPriceInput()" placeholder="0">
+            </div>
+          </div>
+
+          <div class="profit-box" id="profitBox">
+            <span>ဖာအမြတ်: <strong id="profitAmt">0 K</strong></span>
+            <span>Margin: <strong id="profitPct">0%</strong></span>
+          </div>
+
+          <div class="sub-unit-box">
+            <div class="sub-unit-header">
+              <span>📦 တစ်ခုချင်း (လက်လီ) ဈေး</span>
+              <div class="round-btns" id="roundBtns">
+                <button type="button" class="btn-round" onclick="roundSubSale(50)">50 ပြည့်</button>
+                <button type="button" class="btn-round" onclick="roundSubSale(100)">100 ပြည့်</button>
+              </div>
+            </div>
+            <div class="pair-row">
+              <div class="field">
+                <label>၁ ဖာပါဝင်နှုန်း (Qty)</label>
+                <input type="number" id="f_qty_main" inputmode="numeric" onfocus="selectAllOnFocus(this)" placeholder="24 / 12" oninput="autoCalcSubSale()">
+              </div>
+              <div class="field">
+                <label>တစ်ခုချင်း ရောင်းဈေး (K)</label>
+                <input type="number" id="f_sub_sale" inputmode="numeric" class="sub-price-highlight" onfocus="selectAllOnFocus(this)" placeholder="Auto" oninput="updateSubCostInfo()">
+              </div>
+            </div>
+            <div class="sub-cost-info">
+              <span>၁ ခု ဝယ်ဈေး: <strong id="subPurDisplay">-</strong></span>
+              <span>၁ ခု အမြတ်: <strong id="subProfitDisplay">-</strong></span>
+            </div>
+          </div>
+
+          <button type="button" class="extra-toggle" onclick="toggleExtraFields()">
+            <span>⚙️ အခြားအချက်အလက်များ (လက်ကားဈေး / မှတ်ချက်)</span>
+            <span id="extraArrow">▸</span>
+          </button>
+
+          <div class="extra-fields" id="extraFields">
+            <div class="field">
+              <label>လက်ကားဈေး ၁ (sale_price1)</label>
+              <input type="number" id="f_sp1" inputmode="numeric" onfocus="selectAllOnFocus(this)" placeholder="0">
+            </div>
+            <div class="field">
+              <label>လက်ကားဈေး ၂ (sale_price2)</label>
+              <input type="number" id="f_sp2" inputmode="numeric" onfocus="selectAllOnFocus(this)" placeholder="0">
+            </div>
+            <div class="field">
+              <label>အနည်းဆုံးလက်ကျန် (min_qty)</label>
+              <input type="number" id="f_min" inputmode="numeric" onfocus="selectAllOnFocus(this)" placeholder="">
+            </div>
+            <div class="field">
+              <label>မှတ်ချက် (remark)</label>
+              <input type="text" id="f_remark" placeholder="မှတ်ချက်" oninput="applyFontClass(this)">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sticky Bottom Action Bar (Normal Mode) -->
+    <div class="form-footer" id="normalFooter">
+      <div class="form-footer-inner">
+        <button class="btn btn-red" id="btnDelete" onclick="confirmDelete()">🗑️ ဖျက်မည်</button>
+        <button class="btn btn-green btn-save-main" onclick="saveCurrent()">💾 သိမ်းမည်</button>
+      </div>
+    </div>
+
+    <!-- Sticky Bottom Action Bar (Deleted / Recycle Bin Mode) -->
+    <div class="form-footer" id="deletedFooter" style="display:none; background:#fef2f2;">
+      <div class="form-footer-inner">
+        <button class="btn btn-red" onclick="confirmPermanentDelete()">❌ အပြီးဖျက်မည်</button>
+        <button class="btn btn-green btn-save-main" onclick="confirmRestore()">♻️ ပြန်ခေါ်မည် (Restore)</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="loader" id="loader"><div class="loader-box" id="loaderText">⏳ Google Sheet နှင့် ချိတ်ဆက်နေပါသည်...</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+  // ⚠️ အဆင့် (၁) မှ Google Apps Script Web App URL ကို အောက်တွင် အစားထိုးထည့်ပါ
+  const GAS_API_URL = https://script.google.com/macros/s/AKfycbxIYHg71sXT8TJW5Ie-3rdA0XPH9QklDefrygnRyhya1A3AdrdZfn0p_tZevCdMQ-Sd/exec
+
+  const ISTOCK_HEADERS = [
+    'usr_code', 'description', 'pur_curr', 'pur_price', 'sale_curr', 'sale_price',
+    'category', 'al_code', 'Class', 'shortdes', 'category2',
+    'min_qty', 'max_qty', 'sale_price1', 'sale_price2', 'sale_price3', 'remark'
+  ];
+  const FULL_HEADERS = [...ISTOCK_HEADERS, 'qty_per_main', 'sub_sale_price', 'updated_at'];
+
+  const FORM_FIELD_IDS = [
+    'f_class_sel','f_class_new','f_cat_sel','f_cat_new','f_code','f_barcode',
+    'f_desc','f_pur','f_sale','f_qty_main','f_sub_sale','f_sp1','f_sp2','f_min','f_remark'
+  ];
+
+  const DEFAULT_TAXONOMY = {
+    'Beverages': ['Alcohol', 'Coffee', 'Drink', 'Health Drink'],
+    'Grocery': ['Noodle', 'Oil', 'Sauce', 'Seasoning'],
+    'Household': ['Candle', 'Detergent', 'Stationery'],
+    'Nutrition': ['Adult Milk', 'Baby Food', 'Baby Milk'],
+    'Personal Care': ['Diaper', 'Hair Care', 'Oral Care', 'Sanitary', 'Tissue'],
+    'Snacks': ['Biscuit', 'Candy', 'Chips'],
+    'Tobacco': ['Cigarette']
+  };
+
+  const CATEGORY_PREFIX = {
+    'Alcohol': 'ALC', 'Coffee': 'COF', 'Drink': 'DRK', 'Health Drink': 'HLT',
+    'Noodle': 'NDL', 'Oil': 'OIL', 'Sauce': 'SAU', 'Seasoning': 'SEA',
+    'Candle': 'CAN', 'Detergent': 'DET', 'Stationery': 'STA',
+    'Adult Milk': 'ANUT', 'Baby Food': 'BFD', 'Baby Milk': 'BMK',
+    'Diaper': 'DIA', 'Hair Care': 'HAR', 'Oral Care': 'ORA', 'Sanitary': 'SAN', 'Tissue': 'TIS',
+    'Biscuit': 'BIS', 'Candy': 'CND', 'Chips': 'CHP', 'Cigarette': 'CIG'
+  };
+
+  const DEFAULT_QTY_BY_CAT = {
+    'Alcohol': 24, 'Coffee': 24, 'Drink': 24, 'Health Drink': 12,
+    'Noodle': 30, 'Oil': 12, 'Sauce': 24, 'Seasoning': 20,
+    'Candle': 24, 'Detergent': 24, 'Stationery': 12,
+    'Adult Milk': 24, 'Baby Food': 24, 'Baby Milk': 24,
+    'Diaper': 12, 'Hair Care': 24, 'Oral Care': 12, 'Sanitary': 24, 'Tissue': 24,
+    'Biscuit': 12, 'Candy': 24, 'Chips': 14, 'Cigarette': 10
+  };
+
+  let allItems = [];
+  let deletedItems = [];
+  let filteredItems = [];
+  let currentOrigCode = null;
+  let currentOrigSheet = null;
+  let isViewingDeleted = false;
+  let todaySheetName = 'New_Items';
+  let taxonomyMap = {};
+  let savedScrollTop = 0;
+  let isMobileEditorOpen = false;
+  let hasPushedHistory = false;
+
+  /* ================= Google Apps Script API Helper ================= */
+  async function apiGet(action) {
+    if (!GAS_API_URL || GAS_API_URL.includes('PASTE_YOUR')) {
+      throw new Error('GAS_API_URL ထဲတွင် Google Apps Script URL အရင်ထည့်ပေးပါ');
+    }
+    const resp = await fetch(GAS_API_URL + '?action=' + encodeURIComponent(action), {
+      method: 'GET',
+      redirect: 'follow'
+    });
+    const json = await resp.json();
+    if (!json.ok) throw new Error(json.error || 'Server Error');
+    return json.data;
+  }
+
+  async function apiPost(payload) {
+    if (!GAS_API_URL || GAS_API_URL.includes('PASTE_YOUR')) {
+      throw new Error('GAS_API_URL ထဲတွင် Google Apps Script URL အရင်ထည့်ပေးပါ');
+    }
+    // Use text/plain to avoid CORS preflight OPTIONS request on Apps Script
+    const resp = await fetch(GAS_API_URL, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+    const json = await resp.json();
+    if (!json.ok) throw new Error(json.error || 'Server Error');
+    return json.data;
+  }
+  /* ================================================================= */
+
+  /* ================= Live Camera Auto-Scan (Android & iOS) ================= */
+  let liveScanner = null;
+  let liveScanTarget = null;
+  let scanHandled = false;
+  let torchOn = false;
+
+  function playScanBeep() {
+    try {
+      if (navigator.vibrate) navigator.vibrate(70);
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = 1100;
+      gain.gain.value = 0.15;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      setTimeout(() => { osc.stop(); ctx.close(); }, 110);
+    } catch (e) {}
+  }
+
+  async function startLiveScanner(target) {
+    if (target === 'barcode' && isViewingDeleted) return;
+    if (typeof Html5Qrcode === 'undefined') {
+      toast('Scanner Library မတက်လာပါ — Page ကို Refresh ပြန်လုပ်ပါ', 'err');
+      return;
+    }
+
+    liveScanTarget = target;
+    scanHandled = false;
+    torchOn = false;
+    document.getElementById('torchBtn').style.display = 'none';
+    document.getElementById('scannerModal').classList.add('open');
+
+    try {
+      if (!liveScanner) {
+        const formats = [
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.EAN_8,
+          Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.UPC_E,
+          Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.CODE_39,
+          Html5QrcodeSupportedFormats.ITF,
+          Html5QrcodeSupportedFormats.QR_CODE
+        ];
+        liveScanner = new Html5Qrcode('liveQrReader', {
+          formatsToSupport: formats,
+          experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+          verbose: false
+        });
+      }
+
+      const boxW = Math.min(310, Math.floor(window.innerWidth * 0.84));
+      await liveScanner.start(
+        { facingMode: 'environment' },
+        {
+          fps: 15,
+          qrbox: { width: boxW, height: 145 },
+          aspectRatio: 1.333
+        },
+        onLiveScanSuccess,
+        () => {}
+      );
+
+      // Show flashlight button if camera supports torch
+      try {
+        const caps = liveScanner.getRunningTrackCameraCapabilities();
+        if (caps && caps.torchFeature && caps.torchFeature().isSupported()) {
+          document.getElementById('torchBtn').style.display = 'inline-flex';
+        }
+      } catch (e) {}
+    } catch (err) {
+      await stopLiveScanner();
+      toast('ကင်မရာ ဖွင့်မရပါ (Camera Permission ခွင့်ပြုပေးပါ): ' + (err.message || err), 'err');
+    }
+  }
+
+  async function toggleTorch() {
+    if (!liveScanner) return;
+    try {
+      torchOn = !torchOn;
+      await liveScanner.applyVideoConstraints({ advanced: [{ torch: torchOn }] });
+      document.getElementById('torchBtn').textContent = torchOn ? '🔦 မီးပိတ်' : '🔦 မီးဖွင့်';
+    } catch (e) {
+      toast('ဤဖုန်းတွင် Flash မီးထိန်း၍မရပါ', 'err');
+    }
+  }
+
+  async function onLiveScanSuccess(decodedText) {
+    if (scanHandled) return;
+    scanHandled = true;
+    const code = toEnglishDigits(String(decodedText || '').trim());
+    playScanBeep();
+    await stopLiveScanner();
+    if (!code) return;
+
+    if (liveScanTarget === 'search') {
+      const sb = document.getElementById('searchBox');
+      sb.value = code;
+      document.getElementById('classFilter').value = '';
+      updateCatFilter();
+      document.getElementById('catFilter').value = '';
+      if (document.getElementById('sheetFilter').value === 'DELETED') {
+        document.getElementById('sheetFilter').value = 'ALL';
+      }
+      updateFilterToggleBadge();
+      onSearchInput();
+
+      if (filteredItems.length === 1) {
+        toast('✅ တွေ့ပါပြီ: ' + code, 'ok');
+        selectItem(filteredItems[0].usr_code, filteredItems[0]._sheet, true);
+      } else if (filteredItems.length > 1) {
+        toast('✅ Barcode ' + code + ' — ' + filteredItems.length + ' မျိုးတွေ့ပါသည်', 'ok');
+      } else {
+        toast('⚠️ Barcode "' + code + '" နှင့် ပစ္စည်းမတွေ့ပါ', 'err');
+      }
+    } else if (liveScanTarget === 'barcode') {
+      document.getElementById('f_barcode').value = code;
+      toast('✅ Barcode ဖတ်ပြီးပါပြီ: ' + code, 'ok');
+    }
+  }
+
+  async function stopLiveScanner() {
+    document.getElementById('scannerModal').classList.remove('open');
+    if (liveScanner) {
+      try {
+        if (liveScanner.isScanning) await liveScanner.stop();
+      } catch (e) {}
+    }
+  }
+  /* ========================================================================= */
+
+  function toEnglishDigits(str) {
+    if (!str) return '';
+    return String(str).replace(/[\u1040-\u1049]/g, ch => String(ch.charCodeAt(0) - 0x1040));
+  }
+
+  function onBarcodeInput(el) {
+    if (/[\u1040-\u1049]/.test(el.value)) {
+      const pos = el.selectionStart;
+      el.value = toEnglishDigits(el.value);
+      try { el.setSelectionRange(pos, pos); } catch (e) {}
+    }
+  }
+
+  function onSearchKeyDown(e) {
+    if (e.key === 'Enter' && filteredItems.length === 1) {
+      e.preventDefault();
+      selectItem(filteredItems[0].usr_code, filteredItems[0]._sheet, true);
+    }
+  }
+
+  function isItemUpdated(item) {
+    return Boolean(item && item.updated_at && String(item.updated_at).trim() !== '');
+  }
+
+  function selectAllOnFocus(el) {
+    setTimeout(() => { try { el.select(); } catch (e) {} }, 30);
+  }
+
+  function roundSubSale(step) {
+    if (isViewingDeleted) return;
+    const el = document.getElementById('f_sub_sale');
+    let val = Number(el.value) || 0;
+    if (val <= 0) {
+      const sale = Number(document.getElementById('f_sale').value) || 0;
+      const qty = Number(document.getElementById('f_qty_main').value) || 0;
+      if (sale > 0 && qty > 0) val = sale / qty;
+    }
+    if (val <= 0) { toast('တစ်ခုချင်းဈေး မရှိသေးပါ', 'err'); return; }
+    el.value = Math.ceil(val / step) * step;
+    updateSubCostInfo();
+  }
+
+  function isZawgyi(str) {
+    if (!str) return false;
+    const zgPattern = /[\u1031][\u1000-\u1021]|[\u103B\u103C\u103D\u103E\u103F\u105A\u1060-\u1097]|[\u103A][\u1037]|[\u102D\u102E\u102F\u1030][\u103A]/;
+    if (zgPattern.test(str) && !/[\u1000-\u1021]\u1031/.test(str)) return true;
+    if (/[\u1060-\u1097\u1033\u1034\u107D-\u108A]/.test(str)) return true;
+    return false;
+  }
+  function fontClassFor(str) { return isZawgyi(str) ? 'font-zg' : 'font-uni'; }
+  function applyFontClass(el) {
+    el.classList.remove('font-zg', 'font-uni');
+    el.classList.add(fontClassFor(el.value));
+  }
+
+  function setFormDisabled(disabled) {
+    FORM_FIELD_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.disabled = disabled;
+    });
+    const scanBtn = document.getElementById('btnScanBarcode');
+    if (scanBtn) scanBtn.disabled = disabled;
+    document.getElementById('roundBtns').style.display = disabled ? 'none' : 'flex';
+    document.getElementById('normalFooter').style.display = disabled ? 'none' : 'flex';
+    document.getElementById('deletedFooter').style.display = disabled ? 'flex' : 'none';
+  }
+
+  function toggleExtraFields(forceState) {
+    const box = document.getElementById('extraFields');
+    const arrow = document.getElementById('extraArrow');
+    const willOpen = (typeof forceState === 'boolean') ? forceState : !box.classList.contains('open');
+    box.classList.toggle('open', willOpen);
+    arrow.textContent = willOpen ? '▾' : '▸';
+  }
+
+  function toggleMobileFilters() { document.getElementById('filterPanel').classList.toggle('open'); }
+
+  function updateFilterToggleBadge() {
+    const cls = document.getElementById('classFilter').value;
+    const cat = document.getElementById('catFilter').value;
+    const shF = document.getElementById('sheetFilter').value;
+    let activeCount = 0;
+    if (cls) activeCount++;
+    if (cat) activeCount++;
+    if (shF && shF !== 'ALL') activeCount++;
+
+    const btn = document.getElementById('filterToggleBtn');
+    if (activeCount > 0) {
+      btn.classList.add('has-filter');
+      btn.textContent = '🎛️ Filter (' + activeCount + ')';
+    } else {
+      btn.classList.remove('has-filter');
+      btn.textContent = '🎛️ Filter';
+    }
+  }
+
+  function onFilterChanged() { updateFilterToggleBadge(); renderList(false); }
+
+  function onSearchInput() {
+    const sb = document.getElementById('searchBox');
+    if (/[\u1040-\u1049]/.test(sb.value)) {
+      const pos = sb.selectionStart;
+      sb.value = toEnglishDigits(sb.value);
+      try { sb.setSelectionRange(pos, pos); } catch (e) {}
+    }
+    document.getElementById('searchClearBtn').style.display = sb.value ? 'inline-flex' : 'none';
+    renderList(false);
+  }
+
+  function clearSearch() {
+    const sb = document.getElementById('searchBox');
+    sb.value = '';
+    document.getElementById('searchClearBtn').style.display = 'none';
+    renderList(false);
+    sb.focus();
+  }
+
+  function toggleTools() { document.getElementById('toolsBar').classList.toggle('open'); }
+
+  function openMobileEditor() {
+    const listEl = document.getElementById('itemList');
+    if (listEl && !isMobileEditorOpen) savedScrollTop = listEl.scrollTop;
+    document.body.classList.add('mobile-edit');
+    isMobileEditorOpen = true;
+    if (window.innerWidth <= 820 && !hasPushedHistory) {
+      try { history.pushState({ hsView: 'editor' }, ''); hasPushedHistory = true; } catch (e) {}
+    }
+  }
+
+  function closeMobileEditor(fromPopState) {
+    document.body.classList.remove('mobile-edit');
+    isMobileEditorOpen = false;
+    if (!fromPopState && hasPushedHistory) {
+      hasPushedHistory = false;
+      try { history.back(); } catch (e) {}
+    }
+    requestAnimationFrame(() => {
+      const listEl = document.getElementById('itemList');
+      if (listEl) listEl.scrollTop = savedScrollTop;
+    });
+  }
+
+  window.addEventListener('popstate', function() {
+    if (document.getElementById('scannerModal').classList.contains('open')) {
+      stopLiveScanner();
+      return;
+    }
+    if (isMobileEditorOpen) {
+      hasPushedHistory = false;
+      closeMobileEditor(true);
+    }
+  });
+
+  function setSheetFilter(val) {
+    const sf = document.getElementById('sheetFilter');
+    sf.value = (sf.value === val) ? 'ALL' : val;
+    updateFilterToggleBadge();
+    renderList(false);
+  }
+
+  function toggleDeletedView() {
+    const sf = document.getElementById('sheetFilter');
+    sf.value = (sf.value === 'DELETED') ? 'ALL' : 'DELETED';
+    updateFilterToggleBadge();
+    renderList(false);
+    if (window.innerWidth > 820 && filteredItems.length > 0) {
+      selectItem(filteredItems[0].usr_code, filteredItems[0]._sheet, false);
+    }
+  }
+
+  function showLoader(msg) {
+    document.getElementById('loaderText').textContent = msg || '⏳ လုပ်ဆောင်နေပါသည်...';
+    document.getElementById('loader').style.display = 'flex';
+  }
+  function hideLoader() { document.getElementById('loader').style.display = 'none'; }
+
+  function toast(msg, type) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'toast ' + (type || 'ok');
+    t.style.display = 'block';
+    setTimeout(() => { t.style.display = 'none'; }, 3200);
+  }
+
+  function buildTaxonomy() {
+    taxonomyMap = {};
+    Object.keys(DEFAULT_TAXONOMY).forEach(cls => {
+      taxonomyMap[cls] = new Set(DEFAULT_TAXONOMY[cls]);
+    });
+    [...allItems, ...deletedItems].forEach(item => {
+      const cls = (item.Class || '').trim();
+      const cat = (item.category || '').trim();
+      if (cls) {
+        if (!taxonomyMap[cls]) taxonomyMap[cls] = new Set();
+        if (cat) taxonomyMap[cls].add(cat);
+      }
+    });
+  }
+
+  function getNextCodeForCategory(cat) {
+    if (!cat) return '';
+    const combined = [...allItems, ...deletedItems];
+    let prefix = CATEGORY_PREFIX[cat];
+    const catItems = combined.filter(i => (i.category || '').toLowerCase() === cat.toLowerCase());
+    if (!prefix && catItems.length > 0) {
+      const m = (catItems[0].usr_code || '').match(/^([A-Za-z]+)-(\d+)$/);
+      if (m) prefix = m[1].toUpperCase();
+    }
+    if (!prefix) prefix = cat.replace(/[^A-Za-z]/g, '').substring(0, 3).toUpperCase() || 'NEW';
+    let maxNum = 0;
+    const re = new RegExp('^' + prefix + '-(\\d+)$', 'i');
+    combined.forEach(i => {
+      const m = (i.usr_code || '').match(re);
+      if (m) {
+        const n = parseInt(m[1], 10);
+        if (n > maxNum) maxNum = n;
+      }
+    });
+    return prefix + '-' + String(maxNum + 1).padStart(4, '0');
+  }
+
+  function autoFillNextCode() {
+    if (currentOrigCode !== null || isViewingDeleted) return;
+    const cat = getSelectedCat();
+    const hint = document.getElementById('codeHint');
+    if (!cat) { hint.textContent = ''; return; }
+    document.getElementById('f_code').value = getNextCodeForCategory(cat);
+    hint.textContent = '✨ Auto ဖြည့်ထားသည် (ပြင်နိုင်)';
+    if (!document.getElementById('f_qty_main').value && DEFAULT_QTY_BY_CAT[cat]) {
+      document.getElementById('f_qty_main').value = DEFAULT_QTY_BY_CAT[cat];
+      autoCalcSubSale();
+    }
+  }
+
+  function populateFormClassDropdown(selectedClass) {
+    const sel = document.getElementById('f_class_sel');
+    const classes = Object.keys(taxonomyMap).sort();
+    let html = '<option value="">-- Class ရွေးပါ --</option>';
+    classes.forEach(c => { html += `<option value="${esc(c)}">${esc(c)}</option>`; });
+    html += '<option value="__NEW__">➕ Class အသစ်ထည့်မည်...</option>';
+    sel.innerHTML = html;
+    const newInp = document.getElementById('f_class_new');
+    newInp.style.display = 'none'; newInp.value = '';
+    if (selectedClass && classes.includes(selectedClass)) sel.value = selectedClass;
+    else if (selectedClass) { sel.value = '__NEW__'; newInp.style.display = 'block'; newInp.value = selectedClass; }
+    else sel.value = '';
+  }
+
+  function populateFormCatDropdown(selectedClass, selectedCat) {
+    const sel = document.getElementById('f_cat_sel');
+    let cats = [];
+    if (selectedClass && taxonomyMap[selectedClass]) cats = [...taxonomyMap[selectedClass]].sort();
+    else {
+      const allCats = new Set();
+      Object.values(taxonomyMap).forEach(s => s.forEach(c => allCats.add(c)));
+      cats = [...allCats].sort();
+    }
+    let html = '<option value="">-- Category ရွေးပါ --</option>';
+    cats.forEach(c => { html += `<option value="${esc(c)}">${esc(c)}</option>`; });
+    html += '<option value="__NEW__">➕ Category အသစ်ထည့်မည်...</option>';
+    sel.innerHTML = html;
+    const newInp = document.getElementById('f_cat_new');
+    newInp.style.display = 'none'; newInp.value = '';
+    if (selectedCat && cats.includes(selectedCat)) sel.value = selectedCat;
+    else if (selectedCat) { sel.value = '__NEW__'; newInp.style.display = 'block'; newInp.value = selectedCat; }
+    else sel.value = '';
+  }
+
+  function onFormClassChange() {
+    const val = document.getElementById('f_class_sel').value;
+    const newInp = document.getElementById('f_class_new');
+    if (val === '__NEW__') { newInp.style.display = 'block'; newInp.focus(); populateFormCatDropdown('', ''); }
+    else { newInp.style.display = 'none'; newInp.value = ''; populateFormCatDropdown(val, ''); }
+    autoFillNextCode();
+  }
+
+  function onFormCatChange() {
+    const val = document.getElementById('f_cat_sel').value;
+    const newInp = document.getElementById('f_cat_new');
+    if (val === '__NEW__') { newInp.style.display = 'block'; newInp.focus(); }
+    else { newInp.style.display = 'none'; newInp.value = ''; }
+    autoFillNextCode();
+  }
+
+  function getSelectedClass() {
+    const val = document.getElementById('f_class_sel').value;
+    return val === '__NEW__' ? document.getElementById('f_class_new').value.trim() : val;
+  }
+  function getSelectedCat() {
+    const val = document.getElementById('f_cat_sel').value;
+    return val === '__NEW__' ? document.getElementById('f_cat_new').value.trim() : val;
+  }
+
+  function onMainPriceInput() { calcProfit(); autoCalcSubSale(); }
+
+  function autoCalcSubSale() {
+    const sale = Number(document.getElementById('f_sale').value) || 0;
+    const qty = Number(document.getElementById('f_qty_main').value) || 0;
+    if (sale > 0 && qty > 0) document.getElementById('f_sub_sale').value = Math.round(sale / qty);
+    else if (qty <= 0) document.getElementById('f_sub_sale').value = '';
+    updateSubCostInfo();
+  }
+
+  function calcProfit() {
+    const pur = Number(document.getElementById('f_pur').value) || 0;
+    const sale = Number(document.getElementById('f_sale').value) || 0;
+    const profit = sale - pur;
+    const pct = pur > 0 ? ((profit / pur) * 100).toFixed(1) : '0.0';
+    const box = document.getElementById('profitBox');
+    document.getElementById('profitAmt').textContent = profit.toLocaleString() + ' K';
+    document.getElementById('profitPct').textContent = pct + '%';
+    box.className = (sale > 0 && sale < pur) ? 'profit-box loss' : 'profit-box';
+  }
+
+  function updateSubCostInfo() {
+    const pur = Number(document.getElementById('f_pur').value) || 0;
+    const qty = Number(document.getElementById('f_qty_main').value) || 0;
+    const subSale = Number(document.getElementById('f_sub_sale').value) || 0;
+    if (qty > 0 && pur > 0) {
+      const subPur = Math.round(pur / qty);
+      document.getElementById('subPurDisplay').textContent = subPur.toLocaleString() + ' K';
+      if (subSale > 0) {
+        const subProf = subSale - subPur;
+        const el = document.getElementById('subProfitDisplay');
+        el.textContent = subProf.toLocaleString() + ' K';
+        el.style.color = subProf < 0 ? '#dc2626' : '#15803d';
+      } else document.getElementById('subProfitDisplay').textContent = '-';
+    } else {
+      document.getElementById('subPurDisplay').textContent = '-';
+      document.getElementById('subProfitDisplay').textContent = '-';
+    }
+  }
+
+  async function loadData() {
+    showLoader('⏳ Google Sheet မှ ပစ္စည်းစာရင်း ဆွဲယူနေပါသည်...');
+    try {
+      const res = await apiGet('getAllItems');
+      allItems = (res && res.items) ? res.items : [];
+      deletedItems = (res && res.deletedItems) ? res.deletedItems : [];
+      todaySheetName = (res && res.todaySheet) ? res.todaySheet : 'New_Items';
+      buildTaxonomy();
+      populateFilters();
+      updateFilterToggleBadge();
+      renderList(true);
+      if (filteredItems.length > 0 && !currentOrigCode && window.innerWidth > 820) {
+        selectItem(filteredItems[0].usr_code, filteredItems[0]._sheet, false);
+      }
+      hideLoader();
+      toast('စာရင်း ' + allItems.length + ' မျိုး ချိတ်ဆက်ပြီးပါပြီ', 'ok');
+    } catch (err) {
+      hideLoader();
+      toast('Error: ' + err.message, 'err');
+    }
+  }
+
+  function populateFilters() {
+    const classes = Object.keys(taxonomyMap).sort();
+    const cf = document.getElementById('classFilter');
+    const prevC = cf.value;
+    cf.innerHTML = '<option value="">Class အားလုံး</option>' + classes.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    if (classes.includes(prevC)) cf.value = prevC;
+    updateCatFilter();
+  }
+
+  function onClassFilterChange() { updateCatFilter(); updateFilterToggleBadge(); renderList(false); }
+
+  function updateCatFilter() {
+    const selClass = document.getElementById('classFilter').value;
+    let cats = [];
+    if (selClass && taxonomyMap[selClass]) cats = [...taxonomyMap[selClass]].sort();
+    else {
+      const s = new Set();
+      Object.values(taxonomyMap).forEach(set => set.forEach(c => s.add(c)));
+      cats = [...s].sort();
+    }
+    const catF = document.getElementById('catFilter');
+    const prev = catF.value;
+    catF.innerHTML = '<option value="">Category အားလုံး</option>' + cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    if (cats.includes(prev)) catF.value = prev;
+  }
+
+  function isMissingPrice(item) {
+    const p = Number(item.pur_price);
+    const s = Number(item.sale_price);
+    return (!item.pur_price || isNaN(p) || p <= 0 || !item.sale_price || isNaN(s) || s <= 0);
+  }
+
+  function renderList(preserveScroll) {
+    const listEl = document.getElementById('itemList');
+    const prevScroll = preserveScroll ? (isMobileEditorOpen ? savedScrollTop : listEl.scrollTop) : 0;
+
+    const q = toEnglishDigits(document.getElementById('searchBox').value.trim()).toLowerCase();
+    const cls = document.getElementById('classFilter').value;
+    const cat = document.getElementById('catFilter').value;
+    const shF = document.getElementById('sheetFilter').value;
+
+    const newCount = allItems.filter(i => i._sheet && i._sheet !== 'Sheet1').length;
+    const doneCount = allItems.filter(i => isItemUpdated(i)).length;
+    const isDelTab = (shF === 'DELETED');
+    const sourceList = isDelTab ? deletedItems : allItems;
+
+    filteredItems = sourceList.filter(i => {
+      if (!isDelTab) {
+        if (shF === 'Sheet1' && i._sheet !== 'Sheet1') return false;
+        if (shF === 'NEW_ONLY' && i._sheet === 'Sheet1') return false;
+        if (shF === 'MISSING_PRICE' && !isMissingPrice(i)) return false;
+        if (shF === 'NOT_UPDATED' && isItemUpdated(i)) return false;
+        if (shF === 'UPDATED_ONLY' && !isItemUpdated(i)) return false;
+      }
+      if (cls && i.Class !== cls) return false;
+      if (cat && i.category !== cat) return false;
+      if (q) {
+        const normBar = toEnglishDigits(i.al_code || '');
+        const hay = (i.usr_code + ' ' + i.description + ' ' + i.al_code + ' ' + normBar).toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    filteredItems.sort((a, b) => {
+      const c1 = (a.Class || '').localeCompare(b.Class || '', undefined, { sensitivity: 'base' });
+      if (c1 !== 0) return c1;
+      const c2 = (a.category || '').localeCompare(b.category || '', undefined, { sensitivity: 'base' });
+      if (c2 !== 0) return c2;
+      return (a.usr_code || '').localeCompare(b.usr_code || '', undefined, { numeric: true, sensitivity: 'base' });
+    });
+
+    document.getElementById('sidebarTotalCount').textContent = isDelTab
+      ? ('🗑️ Deleted: ' + filteredItems.length + '/' + deletedItems.length)
+      : ('📦 ' + filteredItems.length + '/' + allItems.length);
+    document.getElementById('sidebarDoneCount').textContent = '✓ ' + doneCount + '/' + allItems.length;
+    document.getElementById('sidebarNewCount').textContent = 'New: ' + newCount;
+
+    const delBtn = document.getElementById('sidebarDelCount');
+    delBtn.textContent = '🗑️ ' + deletedItems.length;
+    delBtn.className = 'del-pill' + (isDelTab ? ' active-bin' : '');
+
+    if (filteredItems.length === 0) {
+      listEl.innerHTML = '<div style="padding:32px;text-align:center;color:#64748b;">' +
+        (isDelTab ? 'ဖျက်ထားသော ပစ္စည်းမရှိပါ' : 'ပစ္စည်းမတွေ့ပါ') + '</div>';
+      return;
+    }
+
+    listEl.innerHTML = filteredItems.map(i => {
+      const act = (i.usr_code === currentOrigCode && i._sheet === currentOrigSheet) ? 'active' : '';
+      const sp = i.sale_price ? Number(i.sale_price).toLocaleString() + ' K' : '-';
+      const subTxt = i.sub_sale_price ? '၁ ခု: ' + Number(i.sub_sale_price).toLocaleString() + ' K' : '';
+      const titleCls = fontClassFor(i.description);
+
+      let badges = '';
+      if (isDelTab) {
+        badges += `<span class="tag-del">မူရင်း: ${esc(i._orig_sheet || 'Sheet1')}</span>`;
+      } else {
+        if (i._sheet && i._sheet !== 'Sheet1') badges += `<span class="tag-new">${esc(i._sheet)}</span>`;
+        if (isItemUpdated(i)) badges += `<span class="tag-done">✓ ပြင်ပြီး</span>`;
+        else if (isMissingPrice(i)) badges += `<span class="tag-warn">ဈေးလို</span>`;
+      }
+
+      return `
+        <div class="item-card ${isDelTab ? 'deleted-card' : ''} ${act}" onclick="selectItem('${esc(i.usr_code)}', '${esc(i._sheet)}', true)">
+          <div class="item-info">
+            <div class="item-title ${titleCls}">${esc(i.description || '(အမည်မရှိ)')}</div>
+            <div class="item-sub">
+              <span>${esc(i.usr_code)} • ${esc(i.category || '')}</span>
+              ${badges}
+            </div>
+          </div>
+          <div class="item-price">
+            <div class="price-sale">${sp}</div>
+            ${subTxt ? `<div class="price-sub-unit">${subTxt}</div>` : ''}
+          </div>
+        </div>`;
+    }).join('');
+
+    if (preserveScroll) listEl.scrollTop = prevScroll;
+    else { listEl.scrollTop = 0; savedScrollTop = 0; }
+  }
+
+  function selectItem(code, sheetName, switchMobile) {
+    const isDel = (sheetName === 'Deleted_Items');
+    const source = isDel ? deletedItems : allItems;
+    const item = source.find(i => i.usr_code === code && i._sheet === sheetName);
+    if (!item) return;
+
+    if (switchMobile) openMobileEditor();
+    currentOrigCode = item.usr_code;
+    currentOrigSheet = item._sheet;
+    isViewingDeleted = isDel;
+
+    document.getElementById('formTitle').textContent = (isDel ? '🗑️ ဖျက်ထားသောပစ္စည်း — ' : 'ပြင်ဆင်နေသည် — ') + item.usr_code;
+    document.getElementById('mobileStatusText').textContent = item.usr_code;
+    document.getElementById('updatedMeta').textContent = item.updated_at ? ('✓ နောက်ဆုံးပြင်ချိန်: ' + item.updated_at) : '';
+
+    const sb = document.getElementById('sheetBadge');
+    sb.textContent = item._sheet;
+    sb.className = 'sheet-pill' + (isDel ? ' is-del' : (item._sheet !== 'Sheet1' ? ' is-new' : ''));
+
+    const delBanner = document.getElementById('deletedBanner');
+    if (isDel) {
+      delBanner.style.display = 'block';
+      delBanner.innerHTML = '⚠️ ဤပစ္စည်းကို <strong>' + esc(item._orig_sheet || 'Sheet1') + '</strong> မှ <strong>' + esc(item._deleted_at || '-') + '</strong> တွင် ဖျက်ထားပါသည်။';
+    } else {
+      delBanner.style.display = 'none';
+    }
+
+    setFormDisabled(isDel);
+    document.getElementById('btnDelete').style.display = isDel ? 'none' : 'inline-flex';
+    document.getElementById('codeHint').textContent = '';
+
+    document.getElementById('f_code').value = item.usr_code || '';
+    document.getElementById('f_barcode').value = toEnglishDigits(item.al_code || '');
+    const descEl = document.getElementById('f_desc');
+    descEl.value = item.description || '';
+    applyFontClass(descEl);
+
+    populateFormClassDropdown(item.Class || '');
+    populateFormCatDropdown(item.Class || '', item.category || '');
+    document.getElementById('f_pur').value = item.pur_price || '';
+    document.getElementById('f_sale').value = item.sale_price || '';
+    const qtyVal = item.qty_per_main || DEFAULT_QTY_BY_CAT[item.category] || '';
+    document.getElementById('f_qty_main').value = qtyVal;
+
+    if (item.sub_sale_price) document.getElementById('f_sub_sale').value = item.sub_sale_price;
+    else if (item.sale_price && qtyVal > 0) document.getElementById('f_sub_sale').value = Math.round(Number(item.sale_price) / Number(qtyVal));
+    else document.getElementById('f_sub_sale').value = '';
+
+    document.getElementById('f_sp1').value = item.sale_price1 || '';
+    document.getElementById('f_sp2').value = item.sale_price2 || '';
+    document.getElementById('f_min').value = item.min_qty || '';
+    const remEl = document.getElementById('f_remark');
+    remEl.value = item.remark || '';
+    applyFontClass(remEl);
+
+    toggleExtraFields(false);
+    calcProfit();
+    updateSubCostInfo();
+    renderList(true);
+    document.querySelector('.editor').scrollTop = 0;
+  }
+
+  function newItem() {
+    openMobileEditor();
+    currentOrigCode = null;
+    currentOrigSheet = null;
+    isViewingDeleted = false;
+    setFormDisabled(false);
+    document.getElementById('deletedBanner').style.display = 'none';
+    document.getElementById('updatedMeta').textContent = '';
+
+    if (document.getElementById('sheetFilter').value === 'DELETED') {
+      document.getElementById('sheetFilter').value = 'ALL';
+      updateFilterToggleBadge();
+    }
+
+    document.getElementById('formTitle').textContent = '➕ ပစ္စည်းအသစ် ထည့်သွင်းရန်';
+    document.getElementById('mobileStatusText').textContent = 'ပစ္စည်းအသစ်';
+    const sb = document.getElementById('sheetBadge');
+    sb.textContent = '📄 ' + todaySheetName;
+    sb.className = 'sheet-pill is-new';
+    document.getElementById('btnDelete').style.display = 'none';
+
+    ['f_code','f_barcode','f_desc','f_pur','f_sale','f_qty_main','f_sub_sale','f_sp1','f_sp2','f_min','f_remark'].forEach(id => {
+      document.getElementById(id).value = '';
+    });
+    document.getElementById('f_desc').className = 'font-uni';
+    document.getElementById('f_remark').className = 'font-uni';
+
+    const curCls = document.getElementById('classFilter').value;
+    const curCat = document.getElementById('catFilter').value;
+    populateFormClassDropdown(curCls);
+    populateFormCatDropdown(curCls, curCat);
+    autoFillNextCode();
+
+    toggleExtraFields(false);
+    calcProfit();
+    updateSubCostInfo();
+    renderList(true);
+    document.querySelector('.editor').scrollTop = 0;
+  }
+
+  async function saveCurrent() {
+    if (isViewingDeleted) return;
+    const existing = currentOrigCode ? (allItems.find(i => i.usr_code === currentOrigCode && i._sheet === currentOrigSheet) || {}) : {};
+    const selClass = getSelectedClass();
+    const selCat = getSelectedCat();
+
+    const item = {
+      ...existing,
+      usr_code: document.getElementById('f_code').value.trim(),
+      al_code: toEnglishDigits(document.getElementById('f_barcode').value.trim()),
+      description: document.getElementById('f_desc').value.trim(),
+      Class: selClass,
+      category: selCat,
+      category2: selCat,
+      pur_curr: existing.pur_curr || 'K',
+      sale_curr: existing.sale_curr || 'K',
+      pur_price: document.getElementById('f_pur').value.trim(),
+      sale_price: document.getElementById('f_sale').value.trim(),
+      qty_per_main: document.getElementById('f_qty_main').value.trim(),
+      sub_sale_price: document.getElementById('f_sub_sale').value.trim(),
+      sale_price1: document.getElementById('f_sp1').value.trim(),
+      sale_price2: document.getElementById('f_sp2').value.trim(),
+      min_qty: document.getElementById('f_min').value.trim(),
+      remark: document.getElementById('f_remark').value.trim()
+    };
+
+    if (!item.usr_code || !item.description) {
+      toast('ပစ္စည်းကုဒ် နှင့် အမည် ဖြည့်သွင်းပေးပါ', 'err');
+      return;
+    }
+
+    showLoader('💾 Google Sheet ထဲသို့ သိမ်းဆည်းနေပါသည်...');
+    try {
+      const res = await apiPost({
+        action: 'saveItem',
+        item: item,
+        originalCode: currentOrigCode,
+        originalSheet: currentOrigSheet
+      });
+      if (res.isNew) allItems.push(res.item);
+      else {
+        const idx = allItems.findIndex(i => i.usr_code === currentOrigCode && i._sheet === currentOrigSheet);
+        if (idx !== -1) allItems[idx] = res.item;
+      }
+      currentOrigCode = res.item.usr_code;
+      currentOrigSheet = res.item._sheet;
+      document.getElementById('updatedMeta').textContent = res.item.updated_at ? ('✓ နောက်ဆုံးပြင်ချိန်: ' + res.item.updated_at) : '';
+      buildTaxonomy();
+      populateFilters();
+      renderList(true);
+      hideLoader();
+      toast('✅ သိမ်းပြီးပါပြီ (' + res.item.usr_code + ')', 'ok');
+      closeMobileEditor();
+    } catch (err) {
+      hideLoader();
+      toast('Error: ' + err.message, 'err');
+    }
+  }
+
+  async function confirmDelete() {
+    if (!currentOrigCode || isViewingDeleted) return;
+    if (!confirm('ပစ္စည်းကုဒ် "' + currentOrigCode + '" ကို Deleted Items ထဲသို့ ရွှေ့ဖျက်မှာ သေချာပါသလား?')) return;
+
+    showLoader('🗑️ Deleted Items ထဲသို့ ရွှေ့နေပါသည်...');
+    try {
+      const res = await apiPost({ action: 'deleteItem', usrCode: currentOrigCode, sheetName: currentOrigSheet });
+      allItems = allItems.filter(i => !(i.usr_code === currentOrigCode && i._sheet === currentOrigSheet));
+      if (res && res.deletedItem) deletedItems.push(res.deletedItem);
+      currentOrigCode = null; currentOrigSheet = null;
+      buildTaxonomy(); populateFilters(); renderList(true); hideLoader();
+      toast('🗑️ Deleted Items ထဲသို့ ရွှေ့ပြီးပါပြီ', 'ok');
+      closeMobileEditor();
+      if (window.innerWidth > 820) {
+        if (filteredItems.length > 0) selectItem(filteredItems[0].usr_code, filteredItems[0]._sheet, false);
+        else newItem();
+      }
+    } catch (err) {
+      hideLoader();
+      toast('Error: ' + err.message, 'err');
+    }
+  }
+
+  async function confirmRestore() {
+    if (!currentOrigCode || !isViewingDeleted) return;
+    showLoader('♻️ မူရင်းစာရင်းထဲသို့ ပြန်ခေါ်နေပါသည်...');
+    try {
+      const res = await apiPost({ action: 'restoreItem', usrCode: currentOrigCode });
+      deletedItems = deletedItems.filter(i => i.usr_code !== currentOrigCode);
+      if (res && res.item) allItems.push(res.item);
+      currentOrigCode = null; currentOrigSheet = null; isViewingDeleted = false;
+      buildTaxonomy(); populateFilters(); renderList(true); hideLoader();
+      toast('♻️ [' + res.restoredSheet + '] ထဲသို့ ပြန်ခေါ်ပြီးပါပြီ', 'ok');
+      closeMobileEditor();
+      if (window.innerWidth > 820) {
+        if (filteredItems.length > 0) selectItem(filteredItems[0].usr_code, filteredItems[0]._sheet, false);
+        else { setSheetFilter('ALL'); if (filteredItems.length > 0) selectItem(filteredItems[0].usr_code, filteredItems[0]._sheet, false); }
+      }
+    } catch (err) {
+      hideLoader();
+      toast('Restore Error: ' + err.message, 'err');
+    }
+  }
+
+  async function confirmPermanentDelete() {
+    if (!currentOrigCode || !isViewingDeleted) return;
+    if (!confirm('ပစ္စည်းကုဒ် "' + currentOrigCode + '" ကို အပြီးတိုင် ဖျက်ပစ်မှာ သေချာပါသလား?')) return;
+
+    showLoader('❌ အပြီးဖျက်နေပါသည်...');
+    try {
+      await apiPost({ action: 'permanentDeleteItem', usrCode: currentOrigCode });
+      deletedItems = deletedItems.filter(i => i.usr_code !== currentOrigCode);
+      currentOrigCode = null; currentOrigSheet = null; isViewingDeleted = false;
+      buildTaxonomy(); populateFilters(); renderList(true); hideLoader();
+      toast('❌ အပြီးဖျက်ပြီးပါပြီ', 'ok');
+      closeMobileEditor();
+      if (window.innerWidth > 820) {
+        if (filteredItems.length > 0) selectItem(filteredItems[0].usr_code, filteredItems[0]._sheet, false);
+        else { setSheetFilter('ALL'); if (filteredItems.length > 0) selectItem(filteredItems[0].usr_code, filteredItems[0]._sheet, false); }
+      }
+    } catch (err) {
+      hideLoader();
+      toast('Error: ' + err.message, 'err');
+    }
+  }
+
+  function handleImport(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    e.target.value = '';
+    if (typeof XLSX === 'undefined') { toast('Excel Library မတက်လာပါ — Refresh ပြန်လုပ်ပါ', 'err'); return; }
+
+    const reader = new FileReader();
+    reader.onload = async function(evt) {
+      try {
+        const data = new Uint8Array(evt.target.result);
+        const wb = XLSX.read(data, { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, { defval: '', raw: false });
+        if (!rows.length) { toast('Excel ဖိုင်ထဲတွင် ဒေတာမရှိပါ', 'err'); return; }
+        if (!confirm('ပစ္စည်း ' + rows.length + ' မျိုးကို Master (Sheet1) ထဲသို့ Import လုပ်မှာ သေချာပါသလား?')) return;
+
+        showLoader('📥 ပစ္စည်း ' + rows.length + ' မျိုးကို Google Sheet ထဲ တင်နေပါသည်...');
+        const res = await apiPost({ action: 'bulkImportItems', itemsArray: rows });
+        hideLoader();
+        toast('✅ ပစ္စည်း ' + res.count + ' မျိုး Import အောင်မြင်ပါပြီ!', 'ok');
+        loadData();
+      } catch (err) {
+        hideLoader();
+        toast('Import Error: ' + err.message, 'err');
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function handleExport(mode) {
+    if (typeof XLSX === 'undefined') { toast('Excel Library မတက်လာပါ — Refresh ပြန်လုပ်ပါ', 'err'); return; }
+
+    const isFull = (mode === 'full');
+    const headersToUse = isFull ? FULL_HEADERS : ISTOCK_HEADERS;
+    const targetList = (mode === 'new')
+      ? allItems.filter(i => i._sheet && i._sheet !== 'Sheet1')
+      : allItems;
+
+    if (!targetList.length) {
+      toast(mode === 'new' ? 'ထုတ်ယူရန် ပစ္စည်းအသစ် မရှိသေးပါ' : 'ထုတ်ယူရန် ပစ္စည်းမရှိပါ', 'err');
+      return;
+    }
+
+    const sorted = [...targetList].sort((a, b) => {
+      const c1 = (a.Class || '').localeCompare(b.Class || '', undefined, { sensitivity: 'base' });
+      if (c1 !== 0) return c1;
+      const c2 = (a.category || '').localeCompare(b.category || '', undefined, { sensitivity: 'base' });
+      if (c2 !== 0) return c2;
+      return (a.usr_code || '').localeCompare(b.usr_code || '', undefined, { numeric: true, sensitivity: 'base' });
+    });
+
+    const numCols = ['pur_price','sale_price','min_qty','max_qty','sale_price1','sale_price2','sale_price3','qty_per_main','sub_sale_price'];
+    const aoa = [headersToUse];
+    sorted.forEach(item => {
+      aoa.push(headersToUse.map(h => {
+        const v = (h === 'al_code') ? toEnglishDigits(item[h] || '') : (item[h] || '');
+        if (numCols.includes(h) && v !== '' && !isNaN(v)) return Number(v);
+        return String(v);
+      }));
+    });
+
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    for (let r = 1; r < aoa.length; r++) {
+      const cA = XLSX.utils.encode_cell({ r, c: 0 });
+      const cH = XLSX.utils.encode_cell({ r, c: 7 });
+      if (ws[cA]) ws[cA].t = 's';
+      if (ws[cH] && ws[cH].v !== '') ws[cH].t = 's';
+    }
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
+
+    let fname = 'HelloStore_iStock_17Col.xlsx';
+    if (mode === 'full') fname = 'HelloStore_Full_With_UnitPrices.xlsx';
+    else if (mode === 'new') fname = todaySheetName + '.xlsx';
+
+    XLSX.writeFile(wb, fname);
+    toast('📤 ' + fname + ' ဒေါင်းလုဒ်ဆွဲပြီးပါပြီ', 'ok');
+  }
+
+  function esc(s) {
+    return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+
+  window.onload = loadData;
+</script>
+</body>
+</html>
