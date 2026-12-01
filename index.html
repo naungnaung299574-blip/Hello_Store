@@ -362,7 +362,7 @@
 <!-- Full-View Live Barcode Scanner Overlay -->
 <div class="scanner-modal" id="scannerModal">
   <div class="scanner-top">
-    <span style="font-weight:700; font-size:15px;">📷 Barcode ချိန်ဖတ်နေသည်...</span>
+    <span id="scannerTitle" style="font-weight:700; font-size:15px;">📷 Barcode ချိန်ဖတ်နေသည်...</span>
     <div style="display:flex; gap:8px;">
       <button type="button" class="btn btn-blue" id="zoomBtn" style="display:none" onclick="toggleZoom()">🔍 2x</button>
       <button type="button" class="btn btn-amber" id="torchBtn" style="display:none" onclick="toggleTorch()">🔦 မီးဖွင့်</button>
@@ -416,7 +416,7 @@
     <div class="filters">
       <div class="search-row">
         <div class="search-wrap">
-          <input type="text" id="searchBox" placeholder="🔍 ကုဒ်၊ ပစ္စည်းအမည်၊ Barcode..." oninput="onSearchInput()" onkeydown="onSearchKeyDown(event)">
+          <input type="text" id="searchBox" placeholder="🔍 ကုဒ်၊ အမည်၊ Barcode (ထုပ်/ဘူး)..." oninput="onSearchInput()" onkeydown="onSearchKeyDown(event)">
           <button type="button" class="search-clear" id="searchClearBtn" onclick="clearSearch()" title="ရှင်းရန်">✕</button>
         </div>
         <button type="button" class="btn-scan" onclick="startLiveScanner('search')" title="Live ကင်မရာဖြင့် Barcode ရှာရန်">📷</button>
@@ -483,11 +483,19 @@
             </div>
 
             <div class="field">
-              <label>Barcode (al_code)</label>
+              <label>အထုပ်သေး Barcode (al_code)</label>
               <div class="input-with-btn">
-                <input type="text" id="f_barcode" inputmode="numeric" placeholder="Barcode" oninput="onBarcodeInput(this)">
-                <button type="button" class="btn-scan" id="btnScanBarcode" onclick="startLiveScanner('barcode')" title="Live ကင်မရာဖြင့် Barcode ဖတ်ရန်">📷</button>
+                <input type="text" id="f_barcode" inputmode="numeric" placeholder="အထုပ်သေး Barcode" oninput="onBarcodeInput(this)">
+                <button type="button" class="btn-scan" id="btnScanBarcode" onclick="startLiveScanner('barcode')" title="အထုပ်သေး Barcode ဖတ်ရန်">📷</button>
               </div>
+            </div>
+          </div>
+
+          <div class="field full">
+            <label>📦 ဘူးခွံ Barcode (Box Barcode — မတူပါက ထည့်ရန်)</label>
+            <div class="input-with-btn">
+              <input type="text" id="f_box_barcode" inputmode="numeric" placeholder="ဘူးခွံ / ဖာ Barcode ဖတ်ထည့်ပါ (မရှိပါက အလွတ်ထားနိုင်)" oninput="onBarcodeInput(this)">
+              <button type="button" class="btn-scan" id="btnScanBoxBarcode" onclick="startLiveScanner('box_barcode')" title="ဘူးခွံ Barcode ဖတ်ရန်">📷</button>
             </div>
           </div>
 
@@ -598,10 +606,10 @@
     'category', 'al_code', 'Class', 'shortdes', 'category2',
     'min_qty', 'max_qty', 'sale_price1', 'sale_price2', 'sale_price3', 'remark'
   ];
-  const FULL_HEADERS = [...ISTOCK_HEADERS, 'qty_per_main', 'sub_sale_price', 'updated_at'];
+  const FULL_HEADERS = [...ISTOCK_HEADERS, 'box_barcode', 'qty_per_main', 'sub_sale_price', 'updated_at'];
 
   const FORM_FIELD_IDS = [
-    'f_class_sel','f_class_new','f_cat_sel','f_cat_new','f_code','f_barcode',
+    'f_class_sel','f_class_new','f_cat_sel','f_cat_new','f_code','f_barcode','f_box_barcode',
     'f_desc','f_shortdes','f_pur','f_sale','f_qty_main','f_sub_sale','f_sp1','f_sp2','f_min','f_remark'
   ];
 
@@ -615,7 +623,6 @@
     'Tobacco': ['Cigarette']
   };
 
-  // Eng + Myanmar Display Labels (UI only - saves clean English to Google Sheet / iStock)
   const CLASS_MM = {
     'Beverages': 'အချိုရည်/သောက်စရာ',
     'Grocery': 'ကုန်ခြောက်/စားသောက်ကုန်',
@@ -670,12 +677,34 @@
     'Biscuit': 12, 'Candy': 24, 'Chips': 14, 'Cigarette': 10
   };
 
-  function labelClass(c) {
-    return CLASS_MM[c] ? (c + ' (' + CLASS_MM[c] + ')') : c;
+  function labelClass(c) { return CLASS_MM[c] ? (c + ' (' + CLASS_MM[c] + ')') : c; }
+  function labelCat(c) { return CAT_MM[c] ? (c + ' (' + CAT_MM[c] + ')') : c; }
+
+  /* ================= Box Barcode Helpers (No Backend Change Needed) ================= */
+  function extractBoxBarcode(item) {
+    if (!item) return '';
+    if (item.box_barcode && String(item.box_barcode).trim() !== '') {
+      return toEnglishDigits(String(item.box_barcode).trim());
+    }
+    const rem = String(item.remark || '');
+    const m = rem.match(/(?:^|\|\s*)Box:\s*([0-9\u1040-\u1049A-Za-z\-]+)/i);
+    return m ? toEnglishDigits(m[1].trim()) : '';
   }
-  function labelCat(c) {
-    return CAT_MM[c] ? (c + ' (' + CAT_MM[c] + ')') : c;
+
+  function stripBoxFromRemark(remark) {
+    return String(remark || '')
+      .replace(/(?:\s*\|\s*)?Box:\s*[0-9\u1040-\u1049A-Za-z\-]+/ig, '')
+      .replace(/^\s*\|\s*|\s*\|\s*$/g, '')
+      .trim();
   }
+
+  function buildRemarkWithBox(cleanRemark, boxCode) {
+    const r = String(cleanRemark || '').trim();
+    const b = toEnglishDigits(String(boxCode || '').trim());
+    if (!b) return r;
+    return r ? (r + ' | Box:' + b) : ('Box:' + b);
+  }
+  /* ================================================================================== */
 
   let allItems = [];
   let deletedItems = [];
@@ -825,7 +854,7 @@
   }
 
   async function startLiveScanner(target) {
-    if (target === 'barcode' && isViewingDeleted) return;
+    if ((target === 'barcode' || target === 'box_barcode') && isViewingDeleted) return;
     if (typeof Html5Qrcode === 'undefined') {
       toast('Scanner Library မတက်လာသေးပါ — ခဏစောင့်ပြီး ထပ်နှိပ်ပါ', 'err');
       return;
@@ -836,6 +865,12 @@
     torchOn = false;
     currentZoom = 1;
     maxZoom = 1;
+
+    const titleEl = document.getElementById('scannerTitle');
+    if (target === 'box_barcode') titleEl.textContent = '📦 ဘူးခွံ Barcode ဖတ်နေသည်...';
+    else if (target === 'barcode') titleEl.textContent = '📷 အထုပ်သေး Barcode ဖတ်နေသည်...';
+    else titleEl.textContent = '📷 Barcode ရှာဖွေနေသည်...';
+
     const torchBtn = document.getElementById('torchBtn');
     const zoomBtn = document.getElementById('zoomBtn');
     torchBtn.style.display = 'none';
@@ -942,7 +977,10 @@
       }
     } else if (liveScanTarget === 'barcode') {
       document.getElementById('f_barcode').value = code;
-      toast('✅ Barcode ဖတ်ပြီးပါပြီ: ' + code, 'ok');
+      toast('✅ အထုပ်သေး Barcode ဖတ်ပြီးပါပြီ: ' + code, 'ok');
+    } else if (liveScanTarget === 'box_barcode') {
+      document.getElementById('f_box_barcode').value = code;
+      toast('✅ ဘူးခွံ Barcode ဖတ်ပြီးပါပြီ: ' + code, 'ok');
     }
   }
 
@@ -1030,6 +1068,8 @@
     });
     const scanBtn = document.getElementById('btnScanBarcode');
     if (scanBtn) scanBtn.disabled = disabled;
+    const boxScanBtn = document.getElementById('btnScanBoxBarcode');
+    if (boxScanBtn) boxScanBtn.disabled = disabled;
     document.getElementById('roundBtns').style.display = disabled ? 'none' : 'flex';
     document.getElementById('normalFooter').style.display = disabled ? 'none' : 'flex';
     document.getElementById('deletedFooter').style.display = disabled ? 'flex' : 'none';
@@ -1410,7 +1450,8 @@
       if (cat && i.category !== cat) return false;
       if (q) {
         const normBar = toEnglishDigits(i.al_code || '');
-        const hay = (i.usr_code + ' ' + i.description + ' ' + (i.shortdes || '') + ' ' + i.al_code + ' ' + normBar).toLowerCase();
+        const boxBar = extractBoxBarcode(i);
+        const hay = (i.usr_code + ' ' + i.description + ' ' + (i.shortdes || '') + ' ' + i.al_code + ' ' + normBar + ' ' + boxBar).toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -1508,6 +1549,7 @@
 
     document.getElementById('f_code').value = item.usr_code || '';
     document.getElementById('f_barcode').value = toEnglishDigits(item.al_code || '');
+    document.getElementById('f_box_barcode').value = extractBoxBarcode(item);
 
     const descEl = document.getElementById('f_desc');
     descEl.value = item.description || '';
@@ -1534,7 +1576,7 @@
     document.getElementById('f_sp2').value = item.sale_price2 || '';
     document.getElementById('f_min').value = item.min_qty || '';
     const remEl = document.getElementById('f_remark');
-    remEl.value = item.remark || '';
+    remEl.value = stripBoxFromRemark(item.remark || '');
     applyFontClass(remEl);
 
     toggleExtraFields(false);
@@ -1566,7 +1608,7 @@
     sb.className = 'sheet-pill is-new';
     document.getElementById('btnDelete').style.display = 'none';
 
-    ['f_code','f_barcode','f_desc','f_shortdes','f_pur','f_sale','f_qty_main','f_sub_sale','f_sp1','f_sp2','f_min','f_remark'].forEach(id => {
+    ['f_code','f_barcode','f_box_barcode','f_desc','f_shortdes','f_pur','f_sale','f_qty_main','f_sub_sale','f_sp1','f_sp2','f_min','f_remark'].forEach(id => {
       document.getElementById(id).value = '';
     });
     document.getElementById('f_desc').className = 'font-uni';
@@ -1593,11 +1635,14 @@
     const selCat = getSelectedCat();
     const descVal = document.getElementById('f_desc').value.trim();
     const shortVal = document.getElementById('f_shortdes').value.trim() || descVal.substring(0, 25);
+    const boxCodeVal = toEnglishDigits(document.getElementById('f_box_barcode').value.trim());
+    const cleanRemark = document.getElementById('f_remark').value.trim();
 
     const item = {
       ...existing,
       usr_code: document.getElementById('f_code').value.trim(),
       al_code: toEnglishDigits(document.getElementById('f_barcode').value.trim()),
+      box_barcode: boxCodeVal,
       description: descVal,
       shortdes: shortVal,
       Class: selClass,
@@ -1612,7 +1657,7 @@
       sale_price1: document.getElementById('f_sp1').value.trim(),
       sale_price2: document.getElementById('f_sp2').value.trim(),
       min_qty: document.getElementById('f_min').value.trim(),
-      remark: document.getElementById('f_remark').value.trim()
+      remark: buildRemarkWithBox(cleanRemark, boxCodeVal)
     };
 
     if (!item.usr_code || !item.description) {
@@ -1779,17 +1824,23 @@
           return isNaN(num) ? 0 : num;
         }
         if (h === 'al_code') return toEnglishDigits(item[h] || '');
+        if (h === 'box_barcode') return extractBoxBarcode(item);
         if (h === 'pur_curr' || h === 'sale_curr') return String(item[h] || 'K');
         return String(item[h] || '');
       }));
     });
 
     const ws = XLSX.utils.aoa_to_sheet(aoa);
+    const boxColIdx = headersToUse.indexOf('box_barcode');
     for (let r = 1; r < aoa.length; r++) {
       const cA = XLSX.utils.encode_cell({ r, c: 0 });
       const cH = XLSX.utils.encode_cell({ r, c: 7 });
       if (ws[cA]) ws[cA].t = 's';
       if (ws[cH] && ws[cH].v !== '') ws[cH].t = 's';
+      if (boxColIdx !== -1) {
+        const cBox = XLSX.utils.encode_cell({ r, c: boxColIdx });
+        if (ws[cBox] && ws[cBox].v !== '') ws[cBox].t = 's';
+      }
     }
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
