@@ -227,6 +227,7 @@
     }
     .custom-input { margin-top: 6px; display: none; background: #fefce8 !important; border-color: #facc15 !important; }
     .hint { font-size: 11px; color: #059669; margin-top: 3px; }
+    .pur-hint { font-size: 11px; color: #b45309; margin-top: 4px; font-weight: 600; min-height: 15px; }
 
     /* Sub-unit Pricing Box */
     .sub-unit-box {
@@ -511,12 +512,13 @@
 
           <div class="pair-row">
             <div class="field">
-              <label>ဖာဝယ်ဈေး (Pur)</label>
-              <input type="number" id="f_pur" inputmode="numeric" class="price-highlight" onfocus="selectAllOnFocus(this)" oninput="onMainPriceInput()" placeholder="0">
+              <label>ဖာဝယ်ဈေး (Pur — Manual)</label>
+              <input type="number" id="f_pur" inputmode="numeric" class="price-highlight" onfocus="selectAllOnFocus(this)" oninput="onMainPurInput()" placeholder="0">
+              <div class="pur-hint" id="purHint"></div>
             </div>
             <div class="field">
               <label>ဖာရောင်းဈေး (Sale)</label>
-              <input type="number" id="f_sale" inputmode="numeric" class="price-highlight" onfocus="selectAllOnFocus(this)" oninput="onMainPriceInput()" placeholder="0">
+              <input type="number" id="f_sale" inputmode="numeric" class="price-highlight" onfocus="selectAllOnFocus(this)" oninput="onMainSaleInput()" placeholder="0">
             </div>
           </div>
 
@@ -536,11 +538,11 @@
             <div class="pair-row">
               <div class="field">
                 <label>၁ ဖာပါဝင်နှုန်း (Qty)</label>
-                <input type="number" id="f_qty_main" inputmode="numeric" onfocus="selectAllOnFocus(this)" placeholder="24 / 12" oninput="autoCalcSubSale()">
+                <input type="number" id="f_qty_main" inputmode="numeric" onfocus="selectAllOnFocus(this)" placeholder="24 / 12" oninput="onQtyInput()">
               </div>
               <div class="field">
                 <label>တစ်ခုချင်း ရောင်းဈေး (K)</label>
-                <input type="number" id="f_sub_sale" inputmode="numeric" class="sub-price-highlight" onfocus="selectAllOnFocus(this)" placeholder="Auto" oninput="updateSubCostInfo()">
+                <input type="number" id="f_sub_sale" inputmode="numeric" class="sub-price-highlight" onfocus="selectAllOnFocus(this)" placeholder="ရိုက်ထည့်လျှင် ဖာဈေး Auto တွက်" oninput="onSubSaleInput()">
               </div>
             </div>
             <div class="sub-cost-info">
@@ -718,6 +720,7 @@
   let isMobileEditorOpen = false;
   let hasPushedHistory = false;
   let shortDesManual = false;
+  let lastPriceEdited = null;
 
   /* ================= Prevent Accidental Pinch-Zoom on iOS ================= */
   document.addEventListener('gesturestart', function(e) { e.preventDefault(); }, { passive: false });
@@ -1045,7 +1048,7 @@
     }
     if (val <= 0) { toast('တစ်ခုချင်းဈေး မရှိသေးပါ', 'err'); return; }
     el.value = Math.ceil(val / step) * step;
-    updateSubCostInfo();
+    onSubSaleInput();
   }
 
   function isZawgyi(str) {
@@ -1249,7 +1252,7 @@
     hint.textContent = '✨ Auto ဖြည့်ထားသည် (ပြင်နိုင်)';
     if (cat && !document.getElementById('f_qty_main').value && DEFAULT_QTY_BY_CAT[cat]) {
       document.getElementById('f_qty_main').value = DEFAULT_QTY_BY_CAT[cat];
-      autoCalcSubSale();
+      onQtyInput();
     }
   }
 
@@ -1312,13 +1315,65 @@
     return val === '__NEW__' ? document.getElementById('f_cat_new').value.trim() : val;
   }
 
-  function onMainPriceInput() { calcProfit(); autoCalcSubSale(); }
+  /* ============ Pricing & Estimated Purchase Hint (÷ 1.1) ============ */
+  function updatePurHint() {
+    const sale = Number(document.getElementById('f_sale').value) || 0;
+    const hintEl = document.getElementById('purHint');
+    if (sale > 0) {
+      const estPur = Math.round(sale / 1.1);
+      hintEl.textContent = '💡 ခန့်မှန်း (÷1.1): ' + estPur.toLocaleString() + ' K';
+    } else {
+      hintEl.textContent = '';
+    }
+  }
 
-  function autoCalcSubSale() {
+  function onMainPurInput() {
+    calcProfit();
+    updateSubCostInfo();
+  }
+
+  function onMainSaleInput() {
+    lastPriceEdited = 'main';
     const sale = Number(document.getElementById('f_sale').value) || 0;
     const qty = Number(document.getElementById('f_qty_main').value) || 0;
-    if (sale > 0 && qty > 0) document.getElementById('f_sub_sale').value = Math.round(sale / qty);
-    else if (qty <= 0) document.getElementById('f_sub_sale').value = '';
+    const subEl = document.getElementById('f_sub_sale');
+    // Only auto-fill sub_sale if empty so manual sub-unit price is preserved
+    if (!subEl.value.trim() && sale > 0 && qty > 0) {
+      subEl.value = Math.round(sale / qty);
+    }
+    calcProfit();
+    updatePurHint();
+    updateSubCostInfo();
+  }
+
+  function onSubSaleInput() {
+    lastPriceEdited = 'sub';
+    const subSale = Number(document.getElementById('f_sub_sale').value) || 0;
+    const qty = Number(document.getElementById('f_qty_main').value) || 0;
+    if (subSale > 0 && qty > 0) {
+      document.getElementById('f_sale').value = Math.round(subSale * qty);
+    }
+    calcProfit();
+    updatePurHint();
+    updateSubCostInfo();
+  }
+
+  function onQtyInput() {
+    const qty = Number(document.getElementById('f_qty_main').value) || 0;
+    const subEl = document.getElementById('f_sub_sale');
+    const saleEl = document.getElementById('f_sale');
+    const subSale = Number(subEl.value) || 0;
+    const sale = Number(saleEl.value) || 0;
+
+    if (qty > 0) {
+      if (subSale > 0 && (lastPriceEdited === 'sub' || sale <= 0)) {
+        saleEl.value = Math.round(subSale * qty);
+      } else if (sale > 0 && subSale <= 0) {
+        subEl.value = Math.round(sale / qty);
+      }
+    }
+    calcProfit();
+    updatePurHint();
     updateSubCostInfo();
   }
 
@@ -1351,6 +1406,7 @@
       document.getElementById('subProfitDisplay').textContent = '-';
     }
   }
+  /* =================================================================== */
 
   async function loadData(silent) {
     const badge = document.getElementById('syncBadge');
@@ -1526,6 +1582,7 @@
     currentOrigCode = item.usr_code;
     currentOrigSheet = item._sheet;
     isViewingDeleted = isDel;
+    lastPriceEdited = null;
 
     document.getElementById('formTitle').textContent = (isDel ? '🗑️ ဖျက်ထားသောပစ္စည်း — ' : 'ပြင်ဆင်နေသည် — ') + item.usr_code;
     document.getElementById('mobileStatusText').textContent = item.usr_code;
@@ -1581,6 +1638,7 @@
 
     toggleExtraFields(false);
     calcProfit();
+    updatePurHint();
     updateSubCostInfo();
     renderList(true);
     document.querySelector('.editor').scrollTop = 0;
@@ -1592,6 +1650,7 @@
     currentOrigSheet = null;
     isViewingDeleted = false;
     shortDesManual = false;
+    lastPriceEdited = null;
     setFormDisabled(false);
     document.getElementById('deletedBanner').style.display = 'none';
     document.getElementById('updatedMeta').textContent = '';
@@ -1623,6 +1682,7 @@
 
     toggleExtraFields(false);
     calcProfit();
+    updatePurHint();
     updateSubCostInfo();
     renderList(true);
     document.querySelector('.editor').scrollTop = 0;
